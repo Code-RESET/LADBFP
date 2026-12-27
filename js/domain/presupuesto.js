@@ -3,7 +3,7 @@
 // Presupuesto real (decisión A4): puede guardarse deficitario,
 // pero solo es "sostenible" —y entra al disponible real y a la
 // proyección— si ingreso + coberturas ≥ gastos presupuestados.
-// Ejemplo: 3,500 − (2,500 + 831 + 690) = −521 → deficitario.
+// Ejemplo: 3,000 − (2,000 + 805 + 597) = −402 → deficitario.
 //
 // El campo `ingreso` sirve para evaluar el déficit; en la
 // proyección el dinero que entra viene de los ingresos/transfe-

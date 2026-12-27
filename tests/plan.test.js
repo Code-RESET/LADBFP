@@ -56,7 +56,7 @@ const semanal = {
   coberturas: [], activa: true,
 };
 
-test("DÉFICIT: $3,500 ingreso − $4,021 gastos = −$402 (deficitario)", () => {
+test("DÉFICIT: $3,000 ingreso − $3,402 gastos = −$402 (deficitario)", () => {
   const ev = evaluarPresupuesto(semanal);
   assert.eq(ev.gastos, 340200);
   assert.eq(ev.resultado, -40200);
