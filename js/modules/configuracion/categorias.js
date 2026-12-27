@@ -27,6 +27,7 @@ function lista(tipo, categorias) {
 export function abrirCategorias(uid) {
   let tipo = "gasto";
   let editandoId = null;
+  let guardado = false;
   const capa = abrirCapa({ titulo: "Categorías", contenido: html`<div data-cat></div>`, onClose: () => cancelar() });
   const raiz = capa.cuerpo.querySelector("[data-cat]");
   const onError = (err) => toastError(mensajeDeError(err, "No se pudo guardar la categoría."));
@@ -69,8 +70,22 @@ export function abrirCategorias(uid) {
     categoriasRepo.guardar(uid, datos, { onError });
     toast(editandoId ? "✓ Categoría actualizada" : "✓ Categoría agregada");
     editandoId = null;
+    guardado = true; // el campo se vacía al llegar la lista nueva
   });
 
-  const cancelar = subscribe(pintar);
+  // Repintar solo si cambian las categorías, y sin perder lo que estás escribiendo.
+  let firma = JSON.stringify(getState().categorias);
+  const cancelar = subscribe((s) => {
+    const nueva = JSON.stringify(s.categorias);
+    if (nueva === firma) return;
+    firma = nueva;
+    const campoNombre = raiz.querySelector("input[name='nombre']");
+    const [escrito, conFoco] = [campoNombre?.value, document.activeElement === campoNombre];
+    pintar();
+    const nuevo = raiz.querySelector("input[name='nombre']");
+    if (escrito && !guardado) nuevo.value = escrito;
+    if (conFoco) nuevo.focus();
+    guardado = false;
+  });
   pintar();
 }

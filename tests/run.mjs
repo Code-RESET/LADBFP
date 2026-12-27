@@ -23,6 +23,7 @@ import "./calendario.test.js";
 import "./porPagar.test.js";
 import "./juntar.test.js";
 import "./convertir.test.js";
+import "./regresiones.test.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 

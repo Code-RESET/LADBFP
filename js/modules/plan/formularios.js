@@ -8,6 +8,7 @@
 
 import { html, render as renderHtml } from "../../core/dom.js";
 import { parseMonto, centavosATexto, formatMonto } from "../../core/money.js";
+import { hoy } from "../../core/dates.js";
 import { mensajeDeError } from "../../core/errors.js";
 import { getState, cajaPorId, cajasActivas, cuentasActivas, categoriasActivas, modoCuentas, cajasElegibles } from "../../core/state.js";
 import { validarObligacion, validarDeuda, validarRecurrente, pagadoDeuda } from "../../domain/compromisos.js";
@@ -106,7 +107,7 @@ function cajaPorDefecto() {
 export function abrirObligacion(item = {}) {
   const editando = !!item.id;
   const o = { variable: false, activa: true, ...(item.cajaId ? {} : cajaPorDefecto()), ...item };
-  const regla = o.regla || { frecuencia: "mensual", diaMes: Number(new Date().getDate()), desde: `${new Date().toISOString().slice(0, 7)}-01` };
+  const regla = o.regla || { frecuencia: "mensual", diaMes: Number(hoy().slice(8)), desde: `${hoy().slice(0, 7)}-01` };
   const capa = abrirCapa({
     titulo: editando ? o.nombre : "Nuevo gasto fijo",
     contenido: html`<form class="form" novalidate data-variable="${o.variable ? "si" : "no"}">

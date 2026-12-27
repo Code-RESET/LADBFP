@@ -34,11 +34,13 @@ export function pasoCatalogos(container) {
   </section>`);
 
   container.querySelector('[data-accion="sembrar"]').addEventListener("click", (e) => {
-    e.currentTarget.disabled = true;
-    sembrarCatalogos(getState().user.uid).catch((err) => {
+    const boton = e.currentTarget;
+    boton.disabled = true;
+    // Sin conexión no termina hasta reconectar: las cajas ya se ven y se guardan solas al volver.
+    sembrarCatalogos(getState().user.uid).then(() => toast("✓ Cajas y cuentas creadas")).catch((err) => {
+      boton.disabled = false;
       toastError(mensajeDeError(err, "No se pudieron crear los datos iniciales."));
     });
-    toast("✓ Cajas y cuentas creadas");
   });
 }
 

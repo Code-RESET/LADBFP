@@ -2,6 +2,8 @@
 // components/modal.js
 // Capa base para hojas inferiores (móvil) y diálogos (desktop).
 // - Escape o tocar el fondo cierra.
+// - Al cerrarse deja de responder: la hoja tarda un instante en
+//   desaparecer y un doble toque en «Guardar» guardaba dos veces.
 // - El botón "atrás" del teléfono cierra la hoja en lugar de
 //   salir de la pantalla (se agrega una entrada al historial).
 // ============================================================
@@ -43,7 +45,8 @@ export function abrirCapa({ titulo = "", contenido = "", variante = "sheet", onC
   let cerrada = false;
 
   const onKey = (e) => {
-    if (e.key === "Escape" && cerrable) cerrar();
+    // Solo la hoja de encima: Escape en una confirmación cerraba también el formulario de abajo.
+    if (e.key === "Escape" && cerrable && abiertas[abiertas.length - 1] === api) cerrar();
   };
 
   function cerrar({ desdeHistorial = false } = {}) {
@@ -66,6 +69,14 @@ export function abrirCapa({ titulo = "", contenido = "", variante = "sheet", onC
     });
   }
   document.addEventListener("keydown", onKey);
+  // Se descarta aquí y no con `inert`: con `inert` el segundo toque atravesaría la hoja y abriría lo que está detrás.
+  for (const tipo of ["click", "submit"]) {
+    capa.addEventListener(tipo, (e) => {
+      if (!cerrada) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+  }
 
   document.body.appendChild(capa);
   document.body.classList.add("sin-scroll");

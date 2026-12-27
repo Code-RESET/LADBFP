@@ -25,7 +25,8 @@ export function render(container, ctx) {
   const uid = ctx.user.uid;
 
   let version = null;
-  versionInstalada().then((v) => { version = v; pintar(); });
+  let viva = true; // la respuesta puede llegar cuando ya estás en otra pantalla: no pintar encima
+  versionInstalada().then((v) => { version = v; if (viva) pintar(); });
 
   function pintar() {
     const tamano = tamanoValido(leerLocal("fr.pageSize") || getState().perfil?.config?.pageSize);
@@ -151,5 +152,5 @@ export function render(container, ctx) {
     if (f !== firma) { firma = f; pintar(); }
   });
   pintar();
-  return () => { cancelar(); quitarChange(); quitarClick(); };
+  return () => { viva = false; cancelar(); quitarChange(); quitarClick(); };
 }

@@ -8,13 +8,13 @@
 
 import { db } from "../firebase-config.js";
 import {
-  collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot,
+  collection, doc, getDoc, getDocs, getDocFromServer, getDocsFromServer, setDoc, updateDoc, deleteDoc, onSnapshot,
   query, where, orderBy, limit, startAfter, documentId,
   writeBatch, serverTimestamp, increment, getCountFromServer,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 export {
-  db, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, onSnapshot,
+  db, collection, doc, getDoc, getDocs, getDocFromServer, getDocsFromServer, setDoc, updateDoc, deleteDoc, onSnapshot,
   query, where, orderBy, limit, startAfter, documentId,
   writeBatch, serverTimestamp, increment, getCountFromServer,
 };
@@ -37,10 +37,14 @@ export const conMarcas = (datos, { nuevo = false } = {}) => ({
  * Confirma un batch SIN esperar al servidor. Sin conexión, el await de
  * commit() no termina hasta reconectar; la escritura local ya es visible
  * en los listeners al instante. Si el servidor la rechaza, Firestore la
- * revierte localmente y se avisa con onError.
+ * revierte localmente y se avisa con onError; si quien llama no lo pasó,
+ * el error sigue su camino hasta el aviso global (core/fallos.js).
  */
 export function confirmarSinEsperar(batch, onError) {
-  batch.commit().catch((err) => onError?.(err));
+  batch.commit().catch((err) => {
+    if (!onError) throw err;
+    onError(err);
+  });
 }
 
 export const docsConId = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() }));

@@ -23,6 +23,7 @@ const estadoInicial = () => ({
   listo: { cajas: false, cuentas: false, categorias: false, agregados: false, perfil: false,
     obligaciones: false, deudas: false, recurrentes: false, presupuestos: false, metas: false },
   pendientesSync: false,
+  revisionMovimientos: 0, // sube con cada movimiento creado, editado o anulado en este dispositivo
 });
 
 let estado = estadoInicial();

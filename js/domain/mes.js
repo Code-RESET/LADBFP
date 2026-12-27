@@ -12,7 +12,7 @@
 
 import { mesSiguiente, sumarDias } from "../core/dates.js";
 import { ocurrencias } from "./periodos.js";
-import { claveVinculo, pagadoVinculo, pagadoDeuda } from "./compromisos.js";
+import { claveVinculo, pagadoVinculo, cuotasDeuda } from "./compromisos.js";
 import { flujoDelMes } from "./metricas.js";
 import { etiquetaMsi } from "./tarjetas.js";
 
@@ -36,6 +36,7 @@ export function estadoGasto({ monto, pagado, fecha, hoy }) {
 export function gastosFijosDelMes({ mes, obligaciones = [], deudas = [], agregados, hoy }) {
   const { inicio, fin } = rangoMes(mes);
   const out = [];
+  const atrasoDesde = sumarDias(hoy, -60);
   for (const o of obligaciones.filter((x) => x.activa !== false)) {
     for (const f of ocurrencias(o.regla, inicio, fin)) {
       const pagado = pagadoVinculo(agregados, claveVinculo("obligacion", o.id, f));
@@ -45,12 +46,10 @@ export function gastosFijosDelMes({ mes, obligaciones = [], deudas = [], agregad
     }
   }
   for (const dd of deudas.filter((x) => x.activa !== false)) {
-    const saldo = Math.max(0, dd.saldoInicialCentavos - pagadoDeuda(agregados, dd.id));
-    for (const f of ocurrencias(dd.regla, inicio, fin)) {
-      const pagado = pagadoVinculo(agregados, claveVinculo("deuda", dd.id, f));
-      // Una deuda ya liquidada no genera cuotas pendientes (sí muestra las ya pagadas).
-      const monto = pagado > 0 ? Math.max(pagado, Math.min(dd.pagoCentavos, pagado + saldo)) : Math.min(dd.pagoCentavos, saldo);
-      if (monto <= 0) continue;
+    // Lo que se debe se reparte desde lo vencido (igual que `eventos`): así un mes futuro, o la última
+    // semana de una deuda, no pide cuotas de más. Una deuda liquidada solo muestra lo ya pagado.
+    for (const { fecha: f, cuota: monto, pagado } of cuotasDeuda(dd, agregados, inicio < atrasoDesde ? inicio : atrasoDesde, fin)) {
+      if (f < inicio) continue;
       const msi = dd.tarjetaId ? etiquetaMsi(dd, f) : "";
       out.push({ clase: "deuda", ref: dd, nombre: msi ? dd.descripcion || dd.acreedor : dd.acreedor, categoriaId: dd.categoriaId || "ga-deudas",
         formaPago: dd.formaPago || "", nota: msi ? dd.acreedor : dd.descripcion || "",

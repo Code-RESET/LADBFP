@@ -9,7 +9,7 @@
 
 import {
   db, col, doc, docRef, nuevoId, conMarcas, writeBatch, serverTimestamp, increment,
-  query, where, orderBy, limit, getDocs, onSnapshot, startAfter, documentId,
+  query, where, orderBy, limit, getDocs, getDocsFromServer, onSnapshot, startAfter, documentId,
   getCountFromServer, confirmarSinEsperar, conTimeout, Paginador,
 } from "./firestore.js";
 import {
@@ -17,13 +17,29 @@ import {
 } from "../domain/movimientos.js";
 import { contarDesdeAgregados } from "../domain/saldos.js";
 import { mesSiguiente } from "../core/dates.js";
-import { modoCuentas } from "../core/state.js";
+import { modoCuentas, getState, setState } from "../core/state.js";
 
 const MOV = "movimientos";
 const AGG = "agregados";
+const LOTE_MES = 300;
 
 const historialRef = (uid, movId) =>
   doc(col(uid, MOV), movId, "historial", nuevoId(uid, MOV));
+
+/**
+ * Avisa a las pantallas que cambió algún movimiento. Hace falta porque renombrar un gasto o moverlo
+ * de día dentro del mes no cambia ningún total, y las listas solo se recargaban con los totales.
+ */
+const avisarCambio = () => setState({ revisionMovimientos: getState().revisionMovimientos + 1 });
+
+function guardarLote(batch, onError) {
+  confirmarSinEsperar(batch, (err) => {
+    avisarCambio(); // Firestore ya lo revirtió en este dispositivo
+    if (!onError) throw err;
+    onError(err);
+  });
+  avisarCambio();
+}
 
 /** Convierte { porCaja: { x: { ing: 500 } } } en increment() anidados. */
 function aIncrementos(obj) {
@@ -105,7 +121,7 @@ export const movimientosRepo = {
     batch.set(docRef(uid, MOV, id), conMarcas({ ...datos, ts, origen }, { nuevo: true }));
     batch.set(historialRef(uid, id), { accion: "crear", cambios: cambiosRelevantes(null, datos), ts, en: serverTimestamp() });
     aplicarDeltas(batch, uid, deltasAgregados(null, datos));
-    confirmarSinEsperar(batch, onError);
+    guardarLote(batch, onError);
     return id;
   },
 
@@ -116,7 +132,7 @@ export const movimientosRepo = {
   crearVarios(uid, entradas, { onError, origen = "manual" } = {}) {
     const batch = writeBatch(db);
     const ids = escribirMovimientos(batch, uid, entradas, { origen });
-    confirmarSinEsperar(batch, onError);
+    guardarLote(batch, onError);
     return ids;
   },
 
@@ -135,7 +151,7 @@ export const movimientosRepo = {
     }));
     batch.set(historialRef(uid, anterior.id), { accion: "editar", cambios, ts: Date.now(), en: serverTimestamp() });
     aplicarDeltas(batch, uid, deltasAgregados(previo, datos));
-    confirmarSinEsperar(batch, onError);
+    guardarLote(batch, onError);
     return true;
   },
 
@@ -153,13 +169,13 @@ export const movimientosRepo = {
       motivo: motivo.trim(), ts: Date.now(), en: serverTimestamp(),
     });
     aplicarDeltas(batch, uid, deltasAgregados(previo, { ...previo, estado: "anulado" }));
-    confirmarSinEsperar(batch, onError);
+    guardarLote(batch, onError);
   },
 
   /** Anula varios en UN solo batch ("Deshacer" de un pago de tarjeta). */
   anularVarios(uid, movimientos, motivo, { onError } = {}) {
     const batch = writeBatch(db);
-    if (anularEnBatch(batch, uid, movimientos, motivo)) confirmarSinEsperar(batch, onError);
+    if (anularEnBatch(batch, uid, movimientos, motivo)) guardarLote(batch, onError);
   },
 
   /** Restricciones de consulta para un filtro. Una sola dimensión array-contains a la vez. */
@@ -218,11 +234,16 @@ export const movimientosRepo = {
     }
   },
 
-  /** Gastos o ingresos activos de un mes (usa el índice estado + tipo + fecha). */
+  /** TODOS los gastos o ingresos activos de un mes, en lotes (usa el índice estado + tipo + fecha). */
   async delMes(uid, mes, tipo) {
-    const q = query(col(uid, MOV), ...this.restricciones({ mes, tipo }), limit(300));
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => ({ id: d.id, ...d.data(), _pendiente: d.metadata.hasPendingWrites }));
+    const items = [];
+    let cursor = null;
+    for (;;) {
+      const snap = await getDocs(query(col(uid, MOV), ...this.restricciones({ mes, tipo }), ...(cursor ? [startAfter(cursor)] : []), limit(LOTE_MES)));
+      items.push(...snap.docs.map((d) => ({ id: d.id, ...d.data(), _pendiente: d.metadata.hasPendingWrites })));
+      if (snap.size < LOTE_MES) return items;
+      cursor = snap.docs[snap.docs.length - 1];
+    }
   },
 
   /**
@@ -244,17 +265,22 @@ export const movimientosRepo = {
       .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.ts || 0) - (a.ts || 0));
   },
 
-  async historial(uid, movId) {
-    const snap = await getDocs(query(collectionHistorial(uid, movId), orderBy("ts", "asc")));
+  /** `delServidor`: para el respaldo (sin conexión falla en lugar de dar lo que haya en caché). */
+  async historial(uid, movId, { delServidor = false } = {}) {
+    const snap = await (delServidor ? getDocsFromServer : getDocs)(query(collectionHistorial(uid, movId), orderBy("ts", "asc")));
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   },
 
-  /** Recorre TODOS los movimientos en lotes (solo para "Verificar saldos"). */
+  /**
+   * Recorre TODOS los movimientos en lotes (verificar saldos, respaldo). Siempre del servidor: con señal
+   * débil, getDocs respondía con lo que hubiera en caché, y con una lista incompleta los saldos
+   * "reparados" o el respaldo saldrían mal sin avisar.
+   */
   async recorrerTodos(uid, onLote) {
     let cursor = null;
     for (;;) {
       const q = query(col(uid, MOV), orderBy(documentId()), ...(cursor ? [startAfter(cursor)] : []), limit(500));
-      const snap = await getDocs(q);
+      const snap = await getDocsFromServer(q);
       if (snap.empty) break;
       onLote(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
       cursor = snap.docs[snap.docs.length - 1];

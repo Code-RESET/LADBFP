@@ -7,8 +7,9 @@
 import { initTheme } from "./core/theme.js";
 import { login, logout, recuperarContrasena, alCambiarSesion } from "./core/auth.js";
 import { mensajeDeError } from "./core/errors.js";
+import { vigilarFallos } from "./core/fallos.js";
 import { hoy } from "./core/dates.js";
-import { subscribe, getState } from "./core/state.js";
+import { subscribe, getState, setState } from "./core/state.js";
 import { iniciarSync, detenerSync } from "./data/sync.js";
 import { initRouter, detenerRouter, parseHash, navegar } from "./router.js";
 import { iniciarAvisos, detenerAvisos } from "./services/avisos.js";
@@ -20,6 +21,7 @@ import { abrirRegistro } from "./components/registroSimple.js";
 import { confirmar } from "./components/confirmation.js";
 import { registrarServiceWorker, buscarActualizacion, MENSAJE_ACTUALIZACION } from "./services/actualizacion.js";
 
+vigilarFallos(toastError); // red de seguridad: ningún error se queda sin avisar
 initTheme();
 
 const $ = (id) => document.getElementById(id);
@@ -139,7 +141,7 @@ document.addEventListener("click", async (e) => {
     revisarDatos(getState().user.uid).catch((err) => toastError(mensajeDeError(err)));
   } else if (accion === "cerrar-sesion") {
     const ok = await confirmar({ titulo: "Cerrar sesión", mensaje: "¿Seguro que quieres salir?", botonConfirmar: "Salir" });
-    if (ok) logout();
+    if (ok) await logout();
   }
 });
 
@@ -182,6 +184,18 @@ alCambiarSesion((user) => {
     $("app-content").innerHTML = "";
   }
 });
+
+// ---------- App abierta de un día para otro ----------
+// En el teléfono la app casi nunca se recarga: al cambiar el día (hora de México) hay que
+// volver a pintar lo que depende de «hoy» (vencidos, próximos 7 días, cortes de tarjetas).
+let diaVisto = hoy();
+function revisarDia() {
+  if (hoy() === diaVisto) return;
+  diaVisto = hoy();
+  setState({});
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") revisarDia(); });
+setInterval(revisarDia, 60_000);
 
 // ---------- Service worker y actualizaciones ----------
 // En desarrollo se puede desactivar con ?nosw en la URL.

@@ -107,16 +107,44 @@ export function resumenDeuda(deuda, agregados, hoy) {
   const saldoActual = Math.max(0, deuda.saldoInicialCentavos - pagado);
   const pct = deuda.saldoInicialCentavos ? Math.min(100, Math.round((pagado / deuda.saldoInicialCentavos) * 100)) : 0;
   const pagosRestantes = saldoActual > 0 ? Math.ceil(saldoActual / deuda.pagoCentavos) : 0;
-  // Fechas futuras cuyo periodo aún no se ha pagado.
-  const candidatas = pagosRestantes ? proximas(deuda.regla, hoy, pagosRestantes + 3) : [];
-  const fechas = candidatas.filter((f) => pagadoVinculo(agregados, claveVinculo("deuda", deuda.id, f)) === 0).slice(0, pagosRestantes);
+  // Se reparte lo que falta entre las fechas que vienen. Una cuota pagada a medias sigue siendo la siguiente (por el resto).
+  const fechas = [];
+  let restante = saldoActual;
+  for (const f of pagosRestantes ? proximas(deuda.regla, hoy, pagosRestantes + 3) : []) {
+    if (restante <= 0) break;
+    const falta = Math.min(deuda.pagoCentavos - pagadoVinculo(agregados, claveVinculo("deuda", deuda.id, f)), restante);
+    if (falta <= 0) continue;
+    fechas.push({ fecha: f, monto: falta });
+    restante -= falta;
+  }
+  const completa = saldoActual > 0 && restante <= 0;
   return {
-    pagado, saldoActual, pct, pagosRestantes,
-    proximaFecha: fechas[0] || null,
-    proximoMonto: Math.min(deuda.pagoCentavos, saldoActual),
-    fechaLiquidacion: fechas.length === pagosRestantes ? fechas.at(-1) || null : null,
+    pagado, saldoActual, pct, pagosRestantes: completa ? fechas.length : pagosRestantes,
+    proximaFecha: fechas[0]?.fecha || null,
+    proximoMonto: fechas[0]?.monto ?? Math.min(deuda.pagoCentavos, saldoActual),
+    fechaLiquidacion: completa ? fechas.at(-1).fecha : null,
     liquidada: saldoActual === 0,
   };
+}
+
+/**
+ * Cuotas de una deuda entre `desde` y `hasta`, en orden de fecha, repartiendo
+ * solo lo que se debe: nunca suman más que el saldo, y lo ya pagado de una
+ * cuota se descuenta de esa misma cuota (no de la siguiente).
+ * → [{ fecha, cuota, pagado }] (incluye las pagadas; pendiente = cuota − pagado)
+ */
+export function cuotasDeuda(deuda, agregados, desde, hasta) {
+  let restante = Math.max(0, deuda.saldoInicialCentavos - pagadoDeuda(agregados, deuda.id));
+  const out = [];
+  for (const fecha of ocurrencias(deuda.regla, desde, hasta)) {
+    const pagado = pagadoVinculo(agregados, claveVinculo("deuda", deuda.id, fecha));
+    // `restante` ya no incluye lo pagado: la cuota completa es lo pagado más lo que aún se debe.
+    const cuota = Math.max(pagado, Math.min(deuda.pagoCentavos, restante + pagado));
+    if (cuota <= 0) continue;
+    restante -= cuota - pagado;
+    out.push({ fecha, cuota, pagado });
+  }
+  return out;
 }
 
 // ---------- Eventos (calendario combinado) ----------
@@ -144,14 +172,9 @@ export function eventos({ obligaciones = [], deudas = [], recurrentes = [], agre
   }
 
   for (const dd of deudas.filter((x) => x.activa !== false)) {
-    let restante = Math.max(0, dd.saldoInicialCentavos - pagadoDeuda(agregados, dd.id));
-    for (const f of ocurrencias(dd.regla, vencidasDesde, hasta)) {
-      if (restante <= 0) break;
-      const cuota = Math.min(dd.pagoCentavos, restante);
-      const pagado = pagadoVinculo(agregados, claveVinculo("deuda", dd.id, f));
+    for (const { fecha: f, cuota, pagado } of cuotasDeuda(dd, agregados, vencidasDesde, hasta)) {
       const estado = estadoOcurrencia({ monto: cuota, pagado, fecha: f, hoy });
-      if (estado === "pagada") continue; // ya descontado en `restante` vía porDeuda
-      restante -= cuota - pagado;
+      if (estado === "pagada") continue;
       out.push({ fecha: f, clase: "deuda", ref: dd, nombre: dd.acreedor, cajaId: dd.cajaId, cuentaId: dd.cuentaId,
         categoriaId: dd.categoriaId, monto: cuota - pagado, pagado, estado, periodo: f });
     }

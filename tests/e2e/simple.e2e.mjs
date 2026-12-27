@@ -38,7 +38,7 @@ if (SDK_DIR) await ctx.route(/www\.gstatic\.com\/firebasejs\/[\d.]+\/(.+\.js)$/,
 await ctx.route(/fonts\./, (r) => r.fulfill({ contentType: "text/css", body: "" }));
 // ExcelJS: en el teléfono viene de jsDelivr; aquí desde node_modules (EXCELJS_FILE).
 const EXCELJS_FILE = process.env.EXCELJS_FILE;
-if (EXCELJS_FILE) await ctx.route(/cdn\.jsdelivr\.net\/npm\/exceljs@/, (r) => r.fulfill({ contentType: "text/javascript", body: readFileSync(EXCELJS_FILE) }));
+if (EXCELJS_FILE) await ctx.route(/cdn\.jsdelivr\.net\/npm\/exceljs@/, (r) => r.fulfill({ contentType: "text/javascript", headers: { "access-control-allow-origin": "*" }, body: readFileSync(EXCELJS_FILE) }));
 const page = await ctx.newPage();
 const errores = [];
 page.on("pageerror", (e) => errores.push(e.message));

@@ -167,6 +167,8 @@ export function render(container, ctx) {
   let tarjetas = null; // [{ cuenta, estado }] (services/tarjetas.js)
   let pagos = [];      // lo que vence pronto o ya venció (domain/porPagar.js)
   let pedidoTarjetas = 0;
+  let pedidoSueltos = 0;
+  let mesHoy = mesDe(hoy()); // para notar el cambio de mes si la app se queda abierta
   let viva = true;  // false al salir de la pantalla: una carga que llegue tarde no debe pintar encima de otra
 
   /** Estado de las tarjetas (lee solo lo de después de su corte; se recuerda si nada cambió). */
@@ -189,16 +191,16 @@ export function render(container, ctx) {
   }
 
   async function cargarSueltos() {
-    const pedido = mes;
+    const pedido = ++pedidoSueltos;
     try {
       const [g, i] = await Promise.all([movimientosRepo.delMes(uid, mes, "gasto"), movimientosRepo.delMes(uid, mes, "ingreso")]);
-      if (pedido !== mes || !viva) return;
+      if (pedido !== pedidoSueltos || !viva) return;
       // Los pagos de gastos/ingresos fijos ya aparecen en su renglón (☑). Un pago a una deuda sin
       // mensualidad (p. ej. liquidar una compra a meses) sí va como renglón propio.
       sueltos = { gasto: g.filter((m) => !m.obligacionId && !(m.deudaId && m.deudaPeriodo)), ingreso: i.filter((m) => !m.recurrenteId) };
       errorSueltos = null;
     } catch (err) {
-      if (!viva) return;
+      if (pedido !== pedidoSueltos || !viva) return;
       errorSueltos = mensajeDeError(err, "No se pudieron cargar los registros del mes.");
     }
     pintar();
@@ -432,9 +434,16 @@ export function render(container, ctx) {
   observador.observe(container);
 
   // Cada registro cambia los agregados del mes: recargar la lista de lo registrado.
-  const firmaMes = () => JSON.stringify(getState().agregados?.[mes] || {});
+  // (y la revisión: renombrar un gasto no cambia ningún total).
+  const firmaMes = () => JSON.stringify([getState().revisionMovimientos, getState().agregados?.[mes] || {}]);
   let firma = firmaMes();
   const cancelarState = subscribe(() => {
+    if (mesDe(hoy()) !== mesHoy) {
+      // Empezó otro mes con la app abierta: si veías el mes actual, pasa al nuevo.
+      const veiaElActual = mes === mesHoy;
+      mesHoy = mesDe(hoy());
+      if (veiaElActual) cambiarMes(mesHoy);
+    }
     const nueva = firmaMes();
     if (nueva !== firma) { firma = nueva; cargarSueltos(); }
     pintar();

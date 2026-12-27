@@ -39,7 +39,7 @@ export function iniciarSync(user, { onError } = {}) {
     categoriasRepo.escuchar(uid, (categorias, meta) => {
       setState({ categorias }); marcarListo("categorias"); marcarPendiente("categorias", meta);
       // Usuarios existentes: agregar categorías nuevas (solo si ya sembró y con datos del servidor).
-      if (!meta.fromCache && categorias.length && !asegurado) { asegurado = true; asegurarCategorias(uid, categorias)?.catch(() => {}); }
+      if (!meta.fromCache && categorias.length && !asegurado) { asegurado = true; asegurarCategorias(uid, categorias)?.catch((err) => console.warn("No se agregaron las categorías nuevas:", err)); }
     }, error),
     agregadosRepo.escuchar(uid, (agregados, meta) => {
       setState({ agregadosCrudos: agregados, agregados: vistaAgregados(agregados, getState().perfil) });
@@ -65,5 +65,6 @@ export function iniciarSync(user, { onError } = {}) {
 export function detenerSync() {
   cancelaciones.forEach((fn) => fn());
   cancelaciones = [];
+  Object.keys(pendientes).forEach((k) => delete pendientes[k]); // el siguiente usuario empieza sin «Sincronizando…»
   resetState();
 }
