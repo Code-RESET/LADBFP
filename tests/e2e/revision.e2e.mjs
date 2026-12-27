@@ -1,6 +1,7 @@
 // ============================================================
 // tests/e2e/revision.e2e.mjs — v2.1.0: errores encontrados en la
-// revisión completa. Cada paso falla con el código de la v2.0.2.
+// revisión completa. Cada paso falla con el código de la v2.0.2
+// (el de la imagen que no baja, con el primer arranque.js de la v2.1.0).
 // Dev: emuladores + servidor local (ver e2e.mjs). Datos ficticios.
 //   Errores silenciosos (aviso global, arranque, configuración),
 //   doble toque al pagar, listas que no se actualizaban, carreras
@@ -48,6 +49,20 @@ await paso("si la app no puede arrancar lo dice y ofrece reintentar (antes: el l
   await p.goto(URL_APP);
   await p.waitForSelector("#splash button:has-text('Reintentar')");
   await c.close();
+});
+
+await paso("una imagen que no baja no se anuncia como «no se pudo abrir la app»", async () => {
+  const c = await contexto();
+  await c.route(/icon-192\.png/, (r) => r.abort());
+  // La app tarda en llegar: mientras tanto ya falló el logo.
+  await c.route(/js\/app\.js/, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); });
+  const p = await c.newPage();
+  await p.addInitScript(() => { window.__avisos = 0; new MutationObserver(() => { if (document.querySelector(".splash__error")) window.__avisos++; }).observe(document, { childList: true, subtree: true }); });
+  await p.goto(URL_APP);
+  await p.waitForSelector("#login-form", { state: "visible" });
+  const n = await p.evaluate(() => window.__avisos);
+  await c.close();
+  esperar(n === 0, "mostró un aviso falso antes de abrir");
 });
 
 const ctx = await contexto();
@@ -370,6 +385,89 @@ await paso("la app abierta de un día para otro se actualiza al volver (un gasto
   await page.waitForFunction(() => !/vence hoy/i.test(document.querySelector(".por-pagar")?.innerText || ""), null, { timeout: 4000 });
 });
 
+await paso("Configuración: la versión que llega tarde no se pinta encima de otra pantalla", async () => {
+  // Con el service worker lento, versionInstalada() responde cuando ya se cambió de pantalla.
+  const texto = await page.evaluate(async () => {
+    const { render } = await import("/js/modules/configuracion/index.js");
+    const { getState } = await import("/js/core/state.js");
+    const caja = document.createElement("div"); document.body.append(caja);
+    const salir = render(caja, { user: getState().user, params: new URLSearchParams(), segmentos: [], navegar() {} });
+    salir(); caja.textContent = "OTRA PANTALLA";
+    await new Promise((ok) => setTimeout(ok, 2500));
+    const r = caja.textContent; caja.remove(); return r;
+  });
+  esperar(texto === "OTRA PANTALLA", "Configuración se pintó encima");
+});
+
+await paso("Tarjetas: un cálculo aproximado (falló la lectura) no se queda guardado", async () => {
+  const r = await page.evaluate(async () => {
+    const { estadosTarjetas, olvidarEstados } = await import("/js/services/tarjetas.js");
+    const { movimientosRepo } = await import("/js/data/movimientosRepo.js");
+    const original = movimientosRepo.deCuentaDespuesDe;
+    olvidarEstados();
+    movimientosRepo.deCuentaDespuesDe = async () => { throw new Error("falla de prueba"); };
+    const uno = await estadosTarjetas();
+    movimientosRepo.deCuentaDespuesDe = original;
+    const dos = await estadosTarjetas();
+    return [uno.some((x) => x.aproximado), dos.some((x) => x.aproximado)];
+  });
+  esperar(r[0] === true && r[1] === false, `aproximado: ${r}`);
+});
+
+await paso("modo cuentas: eliminar una tarjeta sin movimientos elimina también su caja", async () => {
+  await page.evaluate(async (credito) => {
+    const { cuentasRepo, cajasRepo } = await import("/js/data/catalogosRepo.js");
+    const { perfilRepo } = await import("/js/data/perfilRepo.js");
+    const { getState } = await import("/js/core/state.js");
+    const uid = getState().user.uid;
+    cuentasRepo.guardar(uid, { id: "tdc3", nombre: "Tarjeta Tres", institucion: "Tarjeta Tres", tipo: "credito", credito, cajaPredeterminadaId: "tdc3", activa: true, orden: 11 });
+    cajasRepo.guardar(uid, { id: "tdc3", nombre: "Tarjeta Tres", tipo: "operativa", disponibleParaGasto: true, cuentaPredeterminadaId: "tdc3", color: "#B42318", activa: true, orden: 21 });
+    perfilRepo.guardarConfig(uid, { modo: "cuentas" });
+  }, CREDITO);
+  await ir("tarjetas");
+  await page.click('[data-editar="tdc3"]');
+  await page.waitForSelector(".capa--visible");
+  await page.waitForTimeout(300);
+  await page.click('.capa [data-accion="eliminar"]');
+  await page.click('.capa--dialog button[type="submit"]');
+  await sinHojas();
+  const queda = await page.evaluate(async () => {
+    const { getState } = await import("/js/core/state.js");
+    const { perfilRepo } = await import("/js/data/perfilRepo.js");
+    const s = getState();
+    perfilRepo.guardarConfig(s.user.uid, { modo: "cajas" });
+    return { cuenta: s.cuentas.some((c) => c.id === "tdc3"), caja: s.cajas.some((c) => c.id === "tdc3") };
+  });
+  esperar(!queda.cuenta && !queda.caja, JSON.stringify(queda));
+});
+
+await paso("restaurar: un registro dañado se omite y se cuenta, lo demás sí entra", async () => {
+  const r = await page.evaluate(async () => {
+    const { respaldoRepo } = await import("/js/data/respaldoRepo.js");
+    const { planImportacion } = await import("/js/domain/respaldo.js");
+    const { getState } = await import("/js/core/state.js");
+    const uid = getState().user.uid;
+    const caja = (id, extra = {}) => ({ id, nombre: id, tipo: "operativa", activa: true, orden: 90, ...extra });
+    // "con/diagonal" no puede ser id en Firestore: falla al armar el lote, no al enviarlo.
+    const plan = planImportacion({ data: { cajas: [caja("buena-1"), caja("con/diagonal"), caja("buena-2")] } }, await respaldoRepo.idsExistentes(uid));
+    try {
+      const x = await respaldoRepo.importar(uid, plan);
+      return { ...x, cajas: getState().cajas.filter((c) => c.id.startsWith("buena-")).length };
+    } catch (e) { return { error: e.message }; }
+  });
+  esperar(r.creados === 2 && r.omitidos === 1 && r.cajas === 2, JSON.stringify(r));
+});
+
+await paso("restaurar: si Firebase rechaza la configuración, se cuenta como omitida (antes se perdía en silencio)", async () => {
+  const r = await page.evaluate(async () => {
+    const { respaldoRepo } = await import("/js/data/respaldoRepo.js");
+    const { planImportacion } = await import("/js/domain/respaldo.js");
+    const { getState } = await import("/js/core/state.js");
+    return respaldoRepo.importar(getState().user.uid, planImportacion({ data: {} }, {}), { config: { ["x".repeat(50)]: "y".repeat(1100000) } }).catch((e) => ({ error: e.message }));
+  });
+  esperar(r.omitidos === 1, JSON.stringify(r).slice(0, 200));
+});
+
 await paso("respaldo con el servidor caído: avisa, no entrega un archivo con lo que haya en la memoria del teléfono", async () => {
   await ctx.route(/:8080\//, (r) => r.abort());
   const r = await page.evaluate(async () => {
@@ -384,6 +482,8 @@ await paso("respaldo con el servidor caído: avisa, no entrega un archivo con lo
     ]);
   });
   esperar(r === "error unavailable", r);
+  const mensaje = await page.evaluate(async () => (await import("/js/core/errors.js")).mensajeDeLectura({ code: "unavailable" }));
+  esperar(!/se guardarán/.test(mensaje), `habla de guardar cuando solo se leía: ${mensaje}`);
 });
 
 await browser.close();

@@ -11,7 +11,7 @@
 import { html, render } from "../../core/dom.js";
 import { formatMonto } from "../../core/money.js";
 import { nombreMes } from "../../core/dates.js";
-import { mensajeDeError } from "../../core/errors.js";
+import { mensajeDeError, mensajeDeLectura } from "../../core/errors.js";
 import { hoy } from "../../core/dates.js";
 import { getState, cajaPorId, cuentaPorId } from "../../core/state.js";
 import { diagnosticar } from "../../domain/diagnostico.js";
@@ -94,6 +94,6 @@ export async function verificarSaldos(uid, slot, capa) {
       toast("✓ Saldos reparados");
     });
   } catch (err) {
-    render(slot, html`<p class="aviso aviso--error">${mensajeDeError(err, "No se pudo completar la verificación.")}</p>`);
+    render(slot, html`<p class="aviso aviso--error">${mensajeDeLectura(err, "No se pudo completar la verificación.")}</p>`);
   }
 }

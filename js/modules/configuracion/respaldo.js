@@ -90,7 +90,7 @@ export function abrirRespaldo(uid) {
       const plan = planImportacion(respaldo, await respaldoRepo.idsExistentes(uid));
       pintarVistaPrevia(respaldo, plan, v);
     } catch (err) {
-      pintarEstado(html`<p class="aviso aviso--error">${mensajeDeError(err, "No se pudo leer el respaldo.")}</p>`);
+      pintarEstado(html`<p class="aviso aviso--error">${mensajeDeLectura(err, "No se pudo leer el respaldo.")}</p>`);
     } finally {
       ocupado = false;
     }

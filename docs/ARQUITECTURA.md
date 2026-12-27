@@ -14,6 +14,12 @@ Fecha: 2026-10-01 · Repo: `Code-RESET/LADBFP` (parte del boilerplate Code-Reset
 
 ---
 
+## Segunda revisión (v2.1.1)
+
+- **`js/arranque.js`**: solo un `<script>` que no baja cuenta como «no se pudo abrir la app». En la v2.1.0 también lo disparaba una imagen, y salía un aviso falso mientras la app abría.
+- **`core/errors.js → mensajeDeLectura`**: sin servidor, Respaldo, Restaurar, Simplificar y Revisar mis datos dicen que no se pudo leer (decían «los cambios se guardarán al reconectar», pero no había nada que guardar).
+- Pruebas nuevas en `tests/e2e/revision.e2e.mjs` para arreglos de la v2.1.0 que no la tenían: restaurar con un registro dañado, configuración rechazada al restaurar, Configuración pintándose tarde, cálculo aproximado de tarjetas y eliminar una tarjeta con su caja.
+
 ## Revisión completa (v2.1.0)
 
 Cada error se reprodujo con una prueba que falla en la v2.0.2 (`tests/regresiones.test.js`, `tests/e2e/revision.e2e.mjs` y los pasos nuevos de `tests/e2e/actualizar.e2e.mjs`). Sin cambios en `firestore.rules` ni en el modelo de datos.

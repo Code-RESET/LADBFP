@@ -109,7 +109,7 @@ tests/
 | Punta a punta «Mi mes» (registro nombre + monto, casillas ☐/☑ con deshacer, editar, «ya no se repite», cambiar de mes, Más, revisar datos, nueva caja con banco, Excel con números verificados) | `tests/e2e/simple.e2e.mjs` (con `EXCELJS_FILE`) | 23/23 |
 | Punta a punta **solo cuentas** (v2.0: aviso y hoja, respaldo antes de convertir, cada cuenta = su banco, Deshacer y volver a convertir, anotar con tarjeta, pagarla, mover dinero, «Préstamos HD Crédit» no es para gastar, metas con cuenta nueva, cuadrar sin cajas, editar un movimiento de antes) | `tests/e2e/cuentas.e2e.mjs` | 16/16 |
 | Actualizar la app (service worker: versión nueva instalada sola → «Actualizar» recarga y usa los archivos nuevos; no borra cachés de otras apps; Excel sin conexión; abre con el servidor sin responder) | `tests/e2e/actualizar.e2e.mjs` (sin emuladores) | 6/6 |
-| Punta a punta revisión v2.1.0 (avisos de error, doble toque, listas que se actualizan, filtros rápidos, mes con 320 gastos, respaldo con el servidor caído, cambio de día) | `tests/e2e/revision.e2e.mjs` | 21/21 |
+| Punta a punta revisión v2.1.0 (avisos de error, doble toque, listas que se actualizan, filtros rápidos, mes con 320 gastos, respaldo con el servidor caído, cambio de día, restaurar con un registro dañado, eliminar tarjeta) | `tests/e2e/revision.e2e.mjs` | 27/27 |
 | Punta a punta tarjetas, cuadrar, avisos, caja que paga la tarjeta y juntar cajas | `tests/e2e/tarjetas`, `cuadre`, `avisos`, `cajaTarjeta`, `juntar` `.e2e.mjs` | 14/14 · 10/10 · 9/9 · 13/13 · 8/8 |
 
 Pendiente de prueba manual en dispositivos reales: Safari iOS, Samsung Internet e instalación PWA en Android e iOS (checklist en `docs/PUBLICACION.md`).

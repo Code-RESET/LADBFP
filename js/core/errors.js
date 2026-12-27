@@ -33,6 +33,10 @@ const LECTURAS = {
  */
 export function mensajeDeLectura(err, porDefecto = "No se pudieron leer tus datos.") {
   const code = String(err?.code || "").replace(/^firestore\//, "");
+  if (code === "unavailable") {
+    console.error(err);
+    return "Sin conexión con el servidor: no se pudieron leer todos tus datos. Revisa tu internet e intenta de nuevo.";
+  }
   if (code !== "permission-denied" || !LECTURAS[err?.lectura]) return mensajeDeError(err, porDefecto);
   console.error(err);
   return err.lectura === "metas"

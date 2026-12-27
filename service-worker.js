@@ -11,7 +11,7 @@
 // ============================================================
 
 const PREFIJO = "finanzas-reset-";
-const CACHE_VERSION = "finanzas-reset-v2.1.0";
+const CACHE_VERSION = "finanzas-reset-v2.1.1";
 const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/10.12.2";
 
 const CORE_ASSETS = [

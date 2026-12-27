@@ -31,8 +31,12 @@
     splash.appendChild(caja);
   }
 
-  // Con captura también llega el error de un <script> que no se pudo descargar.
-  window.addEventListener("error", avisar, true);
+  // Con captura también llegan los archivos que no se pudieron descargar. Solo un <script> impide abrir:
+  // una imagen o una fuente que no baja no debe anunciarse como «no se pudo abrir la app».
+  window.addEventListener("error", function (e) {
+    var archivo = e.target && e.target !== window ? e.target.tagName : "";
+    if (!archivo || archivo === "SCRIPT") avisar();
+  }, true);
   window.addEventListener("unhandledrejection", avisar);
   setTimeout(avisar, ESPERA_MS);
 })();
