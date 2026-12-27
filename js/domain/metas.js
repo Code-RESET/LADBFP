@@ -1,7 +1,7 @@
 // ============================================================
 // domain/metas.js
 // Metas de ahorro (Fase 3). Una meta junta dinero en SU caja de
-// ahorro ("Remodelación" → caja "Ahorro casa"):
+// ahorro ("Enganche de casa" → caja "Ahorro casa"):
 //   acumulado  = saldo de esa caja (todo lo que tiene cuenta)
 //   aportación = cuánto se aparta y cada cuándo (regla, como los
 //                gastos fijos), desde una caja de origen

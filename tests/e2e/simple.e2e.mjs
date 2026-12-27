@@ -251,14 +251,14 @@ await paso("crear caja = nombre + banco nuevo + cuánto tiene hoy", async () => 
   esperar(!(await page.locator('.capa select').count()), "el formulario de caja no debería tener listas desplegables");
   await page.fill('.capa input[name="nombre"]', "Ahorro casa");
   await page.click('.capa .chip:has-text("＋ Otro")');
-  await page.fill('.capa input[name="nuevoBanco"]', "BanCoppel");
+  await page.fill('.capa input[name="nuevoBanco"]', "Banco Uno");
   await page.fill('.capa input[name="saldo"]', "2000");
   await page.screenshot({ path: `${SHOTS}/m-nueva-caja.png` });
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  await page.waitForFunction(() => [...document.querySelectorAll("#app-content .fila")].some((f) => f.innerText.includes("Ahorro casa") && f.innerText.includes("BanCoppel") && f.innerText.includes("$2,000.00")));
+  await page.waitForFunction(() => [...document.querySelectorAll("#app-content .fila")].some((f) => f.innerText.includes("Ahorro casa") && f.innerText.includes("Banco Uno") && f.innerText.includes("$2,000.00")));
   await ir("cuentas");
-  await page.waitForSelector('#app-content .fila:has-text("BanCoppel")');
+  await page.waitForSelector('#app-content .fila:has-text("Banco Uno")');
   await ir("dashboard");
   await page.waitForFunction(() => document.querySelector(".seccion:has(.total-cajas)")?.innerText.includes("Ahorro casa"));
 });
@@ -277,7 +277,7 @@ await paso("Descargar Excel: archivo con Balance, Gastos, Ingresos, Cajas, Movim
   const valor = (texto) => { let v; wb.getWorksheet("Balance").eachRow((r) => { if (String(r.getCell(1).value).startsWith(texto)) v = r.getCell(2).value; }); return typeof v === "object" ? v?.result : v; };
   // Ingresos 15,000 · gastos: Hipoteca 1,000 (Internet ya no se repite, Gasolina borrada)
   esperar(valor("Ingresos del mes") === 15000 && valor("Total de gastos") === 1000 && valor("Te quedan") === 14000, `balance ${valor("Ingresos del mes")} ${valor("Total de gastos")} ${valor("Te quedan")}`);
-  // Dinero real: 5,000 inicial + 2,000 BanCoppel (saldos iniciales este mes) + 15,000 − 1,000 = 21,000
+  // Dinero real: 5,000 inicial + 2,000 Banco Uno (saldos iniciales este mes) + 15,000 − 1,000 = 21,000
   esperar(valor("= Dinero al cerrar") === 21000, `cierre ${valor("= Dinero al cerrar")}`);
   esperar(valor("Dinero al empezar") + valor("+ Entró") - valor("− Salió") + valor("± Saldos") === valor("= Dinero al cerrar"), "no cuadra");
   const gastos = wb.getWorksheet("Gastos").getColumn(2).values.filter(Boolean);
@@ -331,7 +331,7 @@ await paso("el gasto sale del banco donde la caja tiene su dinero (y editar corr
     const { movimientosRepo } = await import("/js/data/movimientosRepo.js");
     const { getState } = await import("/js/core/state.js");
     const uid = getState().user.uid;
-    movimientosRepo.crear(uid, { tipo: "apertura", fecha: hoy, montoCentavos: 2417700, cajaId: "hd-credit", cuentaId: "hsbc", nota: "Saldo inicial" });
+    movimientosRepo.crear(uid, { tipo: "apertura", fecha: hoy, montoCentavos: 2400000, cajaId: "hd-credit", cuentaId: "hsbc", nota: "Saldo inicial" });
     movimientosRepo.crear(uid, { tipo: "gasto", fecha: hoy, montoCentavos: 35000, cajaId: "hd-credit", cuentaId: "bbva-hd", categoriaId: "ga-otros", nota: "Gasto viejo" });
   }, hoyMx);
   await page.waitForSelector('.fila--hoja:has-text("Gasto viejo")');

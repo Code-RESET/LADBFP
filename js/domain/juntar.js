@@ -66,7 +66,7 @@ export function cambiosParaJuntar({ deId, aId, bancoDeA = "", cuentas = [], obli
 const normal = (s = "") => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const prefijo = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return i; };
 
-/** La caja con el nombre más parecido (para sugerirla al juntar): «Alarmas RST» → «Alarmas REST»; «Inversión HD credit» → «HD Crédit». */
+/** La caja con el nombre más parecido (para sugerirla al juntar): «Alarmas RST» → «Alarmas REST»; «HD Crédit viejo» → «HD Crédit». */
 export function cajaParecida(caja, cajas = []) {
   const n = normal(caja?.nombre);
   const puntos = (c) => {

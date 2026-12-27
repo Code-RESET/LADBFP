@@ -38,7 +38,7 @@ function guardar(uid, coleccion, datos, anterior) {
   else REPOS[coleccion].guardar(uid, datos, { anterior, onError });
 }
 
-/** "Mercado Pago −$8,190.62" · "💳 Azul: debe $2,643.09" */
+/** "Mercado Pago −$8,000.30" · "💳 Azul: debe $2,500.60" */
 function renglon(d) {
   const cuenta = cuentaPorId(d.cuentaId);
   if (esTarjeta(cuenta)) return html`<li><span>💳 ${cuenta.nombre}</span><span>${d.saldo < 0 ? `debe ${formatMonto(-d.saldo)}` : `${formatMonto(d.saldo)} a favor`}</span></li>`;

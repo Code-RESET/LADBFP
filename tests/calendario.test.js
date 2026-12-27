@@ -29,20 +29,20 @@ test("calendario: texto escapado y renglones de máximo 75 bytes sin cortar acen
 
 test("calendario: gastos fijos, deudas hasta su último pago y tarjetas en su fecha límite, con 2 alarmas", () => {
   const cuentas = [{ id: "bbva", nombre: "BBVA", tipo: "debito" },
-    { id: "cimaco", nombre: "Cimaco", tipo: "credito", activa: true, credito: { diaCorte: 3, diaLimite: 3 } },
+    { id: "sur", nombre: "Tienda Sur", tipo: "credito", activa: true, credito: { diaCorte: 3, diaLimite: 3 } },
     { id: "vieja", nombre: "Vieja", tipo: "credito", activa: true }]; // sin fechas: no se puede avisar
   const obligaciones = [
     { id: "renta", nombre: "Renta, casa", montoCentavos: 500000, regla: { frecuencia: "mensual", diaMes: 31, desde: "2026-01-01" }, cuentaId: "bbva", activa: true },
-    { id: "netflix", nombre: "Netflix", montoCentavos: 29900, regla: { frecuencia: "mensual", diaMes: 30, desde: "2026-01-01" }, cuentaId: "cimaco", activa: true },
+    { id: "netflix", nombre: "Netflix", montoCentavos: 29900, regla: { frecuencia: "mensual", diaMes: 30, desde: "2026-01-01" }, cuentaId: "sur", activa: true },
     { id: "vieja", nombre: "Ya no", montoCentavos: 100, regla: { frecuencia: "mensual", diaMes: 1, desde: "2026-01-01", hasta: "2026-09-30" }, cuentaId: "bbva", activa: true },
   ];
-  const marcela = { id: "marcela", acreedor: "Dra. Marcela", saldoInicialCentavos: 900000, pagoCentavos: 300000,
+  const prestamo = { id: "prestamo", acreedor: "Préstamo Uno", saldoInicialCentavos: 900000, pagoCentavos: 300000,
     regla: { frecuencia: "quincenal", desde: "2026-10-01" }, cajaId: "casa", cuentaId: "bbva", activa: true };
   const tv = { id: "tv", ...deudaDeMsi({ descripcion: "TV", montoCentavos: 1200000, meses: 12, fechaCompra: "2026-09-10", cajaId: "casa" },
     cuentas[1], { cuentaPagoId: "bbva", categoriaId: "ga-electrodomesticos" }) };
-  const { texto, cuantos, nombres } = icsRecordatorios({ obligaciones, deudas: [marcela, tv], cuentas, agregados: {}, hoy: HOY, ahora: AHORA });
+  const { texto, cuantos, nombres } = icsRecordatorios({ obligaciones, deudas: [prestamo, tv], cuentas, agregados: {}, hoy: HOY, ahora: AHORA });
   assert.eq(cuantos, 3);
-  assert.eq(nombres, ["💸 Pagar Renta, casa · $5,000.00", "💸 Pagar Dra. Marcela · $3,000.00", "💳 Pagar tarjeta Cimaco"]);
+  assert.eq(nombres, ["💸 Pagar Renta, casa · $5,000.00", "💸 Pagar Préstamo Uno · $3,000.00", "💳 Pagar tarjeta Tienda Sur"]);
   assert.ok(texto.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n") && texto.endsWith("END:VCALENDAR\r\n"), "estructura");
   assert.ok(!/[^\r]\n/.test(texto), "todas las líneas terminan en CRLF");
   const desplegado = texto.replace(/\r\n /g, "");
@@ -51,12 +51,12 @@ test("calendario: gastos fijos, deudas hasta su último pago y tarjetas en su fe
   assert.ok(renta.includes("DTSTART;VALUE=DATE:20261031") && renta.includes("DTEND;VALUE=DATE:20261101"), renta);
   assert.ok(renta.includes("RRULE:FREQ=MONTHLY;BYMONTHDAY=28,29,30,31;BYSETPOS=-1") && renta.includes("SUMMARY:💸 Pagar Renta\\, casa · $5\\,000.00"), renta);
   assert.ok(renta.includes("TRIGGER:-PT15H") && renta.includes("TRIGGER:PT9H") && renta.includes("DTSTAMP:20261029T180000Z"), renta);
-  // Dra. Marcela: le faltan 3 pagos (quincenas) desde el 31 de octubre.
-  const m = evento("deuda-marcela");
+  // Préstamo Uno: le faltan 3 pagos (quincenas) desde el 31 de octubre.
+  const m = evento("deuda-prestamo");
   assert.ok(m.includes("DTSTART;VALUE=DATE:20261031") && m.includes("RRULE:FREQ=MONTHLY;BYMONTHDAY=15,-1;COUNT=3"), m);
-  // La TV a meses va dentro del pago de Cimaco; Netflix también (se carga a la tarjeta).
+  // La TV a meses va dentro del pago de Tienda Sur; Netflix también (se carga a la tarjeta).
   assert.ok(!desplegado.includes("deuda-tv") && !desplegado.includes("Netflix") && !desplegado.includes("Ya no"), "no se repiten");
-  const c = evento("tarjeta-cimaco");
+  const c = evento("tarjeta-sur");
   assert.ok(c.includes("DTSTART;VALUE=DATE:20261103") && c.includes("RRULE:FREQ=MONTHLY;BYMONTHDAY=3"), c);
 });
 

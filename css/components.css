@@ -449,11 +449,20 @@ button.pag-num:hover { background: var(--surface-muted); }
 .tabla-plan th { font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; }
 .tabla-plan tfoot td { border-bottom: none; font-weight: 600; background: var(--surface-muted); }
 .card--lista:has(.tabla-plan) { overflow-x: auto; }
+/* En el teléfono la columna que importa ("Puedes gastar") quedaba cortada a la derecha, y las cifras salían con "…". */
+@media (max-width: 479px) {
+  .tabla-plan { font-size: 0.75rem; letter-spacing: -0.01em; }
+  .kpis .kpi__valor, .tarjeta-deuda__cifras .kpi__valor { font-size: 0.9rem; letter-spacing: -0.02em; }
+  .tabla-plan th, .tabla-plan td { padding: 10px 5px; }
+  .tabla-plan th { font-size: 0.7rem; white-space: normal; }
+  .tabla-plan th:first-child, .tabla-plan td:first-child { padding-left: 12px; }
+  .tabla-plan th:last-child, .tabla-plan td:last-child { padding-right: 12px; }
+}
 
 .tarjeta-presupuesto, .tarjeta-deuda { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; border: none; color: var(--text-primary); margin-bottom: 12px; }
 .tarjeta-presupuesto__cabecera { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .tarjeta-deuda__cabecera { display: flex; align-items: center; gap: 8px; background: none; border: none; padding: 0; text-align: left; color: inherit; width: 100%; }
-.tarjeta-deuda__cifras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tarjeta-deuda__cifras { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 8px; }
 .tarjeta-deuda .acciones { margin-top: 0; }
 .badge--peligro { background: var(--danger-soft); color: var(--danger); }
 .badge--ok { background: var(--success-soft); color: var(--success); }

@@ -22,13 +22,13 @@ export const CAJAS_INICIALES = [
   { id: "reset-alarmas", nombre: "Reset Alarmas", tipo: "operativa", color: "#34C759", cuentaPredeterminadaId: "mercado-pago",
     descripcion: "Instalaciones, venta de equipo, alarmas, GPS, accesorios y servicios." },
   { id: "hd-credit", nombre: "HD Crédit", tipo: "operativa", color: "#0A84FF", cuentaPredeterminadaId: "bbva-hd",
-    descripcion: "Cobranza quincenal. Destino: sueldo personal." },
+    descripcion: "Cobranza de créditos." },
   { id: "personal-imss", nombre: "Personal / IMSS", tipo: "operativa", color: "#FF9F0A", cuentaPredeterminadaId: "hsbc",
-    descripcion: "Nómina IMSS: colegiatura, celular, cuota de casa y ahorro." },
+    descripcion: "Tu sueldo y los gastos fijos personales." },
   { id: "code-reset", nombre: "Code-Reset", tipo: "crecimiento", color: "#BF5AF2", cuentaPredeterminadaId: "klar",
     disponibleParaGasto: false, descripcion: "Venta de aplicaciones. Capital de crecimiento: no paga sueldo automáticamente." },
   { id: "sueldo-personal", nombre: "Sueldo personal", tipo: "operativa", color: "#FF375F", cuentaPredeterminadaId: "nu",
-    descripcion: "Transferencias desde HD Crédit. Casa, salidas, comida y gastos personales." },
+    descripcion: "Para tus gastos personales." },
 ];
 
 const cat = (tipo, id, nombre, extra = {}) => ({ id: `${tipo === "ingreso" ? "in" : "ga"}-${id}`, tipo, nombre, sistema: true, ...extra });

@@ -67,7 +67,7 @@ function renglones(fijos, sueltos, hechoSi) {
   ].sort((a, b) => a.dia - b.dia || a.nombre.localeCompare(b.nombre, "es"));
 }
 
-/** "💳 Liverpool" si el renglón se paga con tarjeta de crédito (compra, gasto fijo o mensualidad a meses). */
+/** "💳 Tienda Norte" si el renglón se paga con tarjeta de crédito (compra, gasto fijo o mensualidad a meses). */
 function conTarjeta(r) {
   if (r.fijo?.msi) return `💳 ${cuentaPorId(r.fijo.ref.tarjetaId)?.nombre || r.fijo.ref.acreedor}`;
   const cuenta = cuentaPorId(r.mov?.cuentaId || (r.fijo?.clase === "obligacion" ? r.fijo.ref.cuentaId : null));

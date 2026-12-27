@@ -1,8 +1,8 @@
 // ============================================================
 // tests/e2e/cuentas.e2e.mjs — v2.0.0: «Simplificar mi app» (solo cuentas).
 // Dev: emuladores + servidor local (ver e2e.mjs).
-//   Datos como los de Angel en modo cajas: «Alarmas REST» con los
-//   $9,779.46 de Mercado Pago, «Alarmas RST» (vieja, desactivada)
+//   Datos ficticios en modo cajas: «Alarmas REST» con los
+//   $10,120.40 de Mercado Pago, «Alarmas RST» (vieja, desactivada)
 //   con la tarjeta Azul y el pago que salió de Mercado Pago, HD Crédit
 //   en BBVA HD y Code-Reset (no es para gastar) en Klar.
 //   Simplificar descarga el respaldo y convierte todo: cada cuenta
@@ -57,12 +57,12 @@ const estado = () => page.evaluate(async () => {
   const { getState } = await import("/js/core/state.js");
   const { saldosPor } = await import("/js/domain/saldos.js");
   const s = getState();
-  const marcela = s.obligaciones.find((o) => o.id === "marcela");
+  const prestamo = s.obligaciones.find((o) => o.id === "prestamo");
   return {
     modo: s.perfil?.config?.modo || "",
     cajas: saldosPor(s.agregados, "porCaja"), crudas: saldosPor(s.agregadosCrudos, "porCaja"), cuentas: saldosPor(s.agregados, "porCuenta"),
     activas: s.cajas.filter((c) => c.activa !== false).map((c) => c.id).sort(),
-    marcela: `${marcela?.cajaId}/${marcela?.cuentaId}`, cajaAzul: s.cuentas.find((c) => c.id === "azul")?.cajaPredeterminadaId,
+    prestamo: `${prestamo?.cajaId}/${prestamo?.cuentaId}`, cajaAzul: s.cuentas.find((c) => c.id === "azul")?.cajaPredeterminadaId,
   };
 });
 const esperarEstado = async (f, timeout = 8000) => {
@@ -106,18 +106,18 @@ await paso("preparación (modo cajas): Alarmas REST en Mercado Pago, Alarmas RST
     cajasRepo.guardar(uid, { id: "alarmas-rst", nombre: "Alarmas RST", tipo: "operativa", color: "#22C55E", cuentaPredeterminadaId: "bbva-hd", disponibleParaGasto: true, activa: true, orden: 9 });
     cuentasRepo.guardar(uid, { id: "azul", nombre: "Azul", institucion: "BBVA", tipo: "credito", credito, cajaPredeterminadaId: "alarmas-rst", activa: true, orden: 9 });
     movimientosRepo.crearVarios(uid, [
-      { tipo: "apertura", fecha: hoy, montoCentavos: 977946, cajaId: "reset-alarmas", cuentaId: "mercado-pago", nota: "Saldo inicial" },
+      { tipo: "apertura", fecha: hoy, montoCentavos: 1012040, cajaId: "reset-alarmas", cuentaId: "mercado-pago", nota: "Saldo inicial" },
       { tipo: "apertura", fecha: hoy, montoCentavos: 5000000, cajaId: "hd-credit", cuentaId: "bbva-hd", nota: "Saldo inicial" },
       { tipo: "apertura", fecha: hoy, montoCentavos: 300000, cajaId: "code-reset", cuentaId: "klar", nota: "Saldo inicial" },
-      { tipo: "gasto", fecha: hoy, montoCentavos: 1083371, cajaId: "alarmas-rst", cuentaId: "azul", categoriaId: "ga-casa", nota: "Compras con Azul" },
-      { tipo: "transferencia", fecha: hoy, montoCentavos: 819062, cajaId: "alarmas-rst", cuentaId: "mercado-pago", cajaDestinoId: "alarmas-rst", cuentaDestinoId: "azul", nota: "Pago tarjeta Azul" },
+      { tipo: "gasto", fecha: hoy, montoCentavos: 1050090, cajaId: "alarmas-rst", cuentaId: "azul", categoriaId: "ga-casa", nota: "Compras con Azul" },
+      { tipo: "transferencia", fecha: hoy, montoCentavos: 800030, cajaId: "alarmas-rst", cuentaId: "mercado-pago", cajaDestinoId: "alarmas-rst", cuentaDestinoId: "azul", nota: "Pago tarjeta Azul" },
     ]);
-    obligacionesRepo.guardar(uid, { id: "marcela", nombre: "Dra. Marcela", montoCentavos: 300000, variable: false, regla: { frecuencia: "mensual", diaMes: 28, desde: `${hoy.slice(0, 7)}-01` },
+    obligacionesRepo.guardar(uid, { id: "prestamo", nombre: "Préstamo Uno", montoCentavos: 300000, variable: false, regla: { frecuencia: "mensual", diaMes: 28, desde: `${hoy.slice(0, 7)}-01` },
       cajaId: "alarmas-rst", cuentaId: "bbva-hd", categoriaId: "ga-casa", activa: true });
     cajasRepo.activar(uid, "alarmas-rst", false);
   }, { credito: CREDITO, hoy: HOY });
-  const e = await esperarEstado((x) => !x.activas.includes("alarmas-rst") && x.cuentas.azul === -264309 && x.cuentas.klar === 300000);
-  esperar(e.modo === "" && e.cajas["alarmas-rst"] === -1083371 && e.cajas["reset-alarmas"] === 977946 && e.cuentas["mercado-pago"] === 158884, JSON.stringify(e));
+  const e = await esperarEstado((x) => !x.activas.includes("alarmas-rst") && x.cuentas.azul === -250060 && x.cuentas.klar === 300000);
+  esperar(e.modo === "" && e.cajas["alarmas-rst"] === -1050090 && e.cajas["reset-alarmas"] === 1012040 && e.cuentas["mercado-pago"] === 212010, JSON.stringify(e));
 });
 
 await paso("Mi mes ofrece «Tu app puede ser más simple»; la hoja muestra cómo quedan tus cuentas", async () => {
@@ -126,12 +126,12 @@ await paso("Mi mes ofrece «Tu app puede ser más simple»; la hoja muestra cóm
   await hojaLista();
   esperar((await page.locator(".capa .simplificar").textContent()).includes("Así quedan tus cuentas"), "falta «Así quedan tus cuentas»");
   const gastar = await grupoHoja("Para gastar");
-  esperar(gastar.includes("Mercado Pago") && gastar.includes("antes «Alarmas REST»") && gastar.includes("$1,588.84"), gastar);
+  esperar(gastar.includes("Mercado Pago") && gastar.includes("antes «Alarmas REST»") && gastar.includes("$2,120.10"), gastar);
   esperar(gastar.includes("BBVA HD") && gastar.includes("$50,000.00") && !gastar.includes("Klar"), gastar);
   const ahorro = await grupoHoja("Ahorro e inversión");
   esperar(ahorro.includes("Klar") && ahorro.includes("$3,000.00"), `Klar (Code-Reset) no es para gastar: ${ahorro}`);
   const tarjetas = await grupoHoja("Tarjetas");
-  esperar(tarjetas.includes("💳 Azul") && tarjetas.includes("antes «Alarmas RST»") && tarjetas.includes("debes $2,643.09"), tarjetas);
+  esperar(tarjetas.includes("💳 Azul") && tarjetas.includes("antes «Alarmas RST»") && tarjetas.includes("debes $2,500.60"), tarjetas);
   await page.screenshot({ path: `${SHOTS}/cu-hoja.png` });
 });
 
@@ -144,15 +144,15 @@ await paso("«Descargar respaldo y simplificar»: primero el respaldo; luego cad
   await page.waitForSelector('.toast:has-text("tu app ahora usa solo cuentas")');
   const e = await esperarEstado((x) => x.modo === "cuentas" && x.crudas["reset-alarmas"] === 0 && x.crudas["alarmas-rst"] === 0);
   for (const k of ["mercado-pago", "bbva-hd", "hsbc", "klar", "azul"]) esperar(e.cajas[k] === e.cuentas[k] && e.crudas[k] === e.cuentas[k], `${k}: ${JSON.stringify(e)}`);
-  esperar(e.cuentas["mercado-pago"] === 158884 && e.cuentas.azul === -264309 && e.cuentas["bbva-hd"] === 5000000, JSON.stringify(e));
+  esperar(e.cuentas["mercado-pago"] === 212010 && e.cuentas.azul === -250060 && e.cuentas["bbva-hd"] === 5000000, JSON.stringify(e));
   esperar(JSON.stringify(e.activas) === CUENTAS_ACTIVAS, JSON.stringify(e.activas));
-  esperar(e.marcela === "bbva-hd/bbva-hd" && e.cajaAzul === "azul", JSON.stringify(e));
+  esperar(e.prestamo === "bbva-hd/bbva-hd" && e.cajaAzul === "azul", JSON.stringify(e));
 });
 
 await paso("Deshacer regresa todo como estaba (cajas, gasto fijo y tarjeta)", async () => {
   await page.click('.toast:has-text("solo cuentas") .toast__accion');
-  const e = await esperarEstado((x) => x.modo === "cajas" && x.cajas["reset-alarmas"] === 977946);
-  esperar(e.cajas["alarmas-rst"] === -1083371 && e.marcela === "alarmas-rst/bbva-hd" && e.cajaAzul === "alarmas-rst", JSON.stringify(e));
+  const e = await esperarEstado((x) => x.modo === "cajas" && x.cajas["reset-alarmas"] === 1012040);
+  esperar(e.cajas["alarmas-rst"] === -1050090 && e.prestamo === "alarmas-rst/bbva-hd" && e.cajaAzul === "alarmas-rst", JSON.stringify(e));
   esperar(e.activas.includes("reset-alarmas") && !e.activas.includes("mercado-pago") && !e.activas.includes("alarmas-rst"), JSON.stringify(e.activas));
   await page.waitForSelector(".simplificar-aviso");
 });
@@ -164,7 +164,7 @@ await paso("otra vez desde Más → «Simplificar mi app»: las cuentas se vuelv
   await Promise.all([page.waitForEvent("download"), page.click(".capa [data-simplificar]")]);
   await sinHojas();
   const e = await esperarEstado((x) => x.modo === "cuentas" && x.crudas["reset-alarmas"] === 0);
-  esperar(JSON.stringify(e.activas) === CUENTAS_ACTIVAS && e.cajas["mercado-pago"] === 158884 && e.cajas.azul === -264309, JSON.stringify(e));
+  esperar(JSON.stringify(e.activas) === CUENTAS_ACTIVAS && e.cajas["mercado-pago"] === 212010 && e.cajas.azul === -250060, JSON.stringify(e));
 });
 
 await paso("Más: «Mis cuentas» en lugar de Cajas y Bancos; #/cajas lleva a Mis cuentas", async () => {
@@ -179,13 +179,13 @@ await paso("Mi mes: Mis cuentas (para gastar · ahorro, inversión y negocio · 
   await ir("dashboard");
   await page.waitForSelector("#seccion-cuentas");
   esperar(!(await page.locator(".simplificar-aviso").count()) && !(await page.locator(".total-cajas").count()), "aún se ven cajas");
-  await esperarTexto("#seccion-cuentas", "Debes $2,643.09");
+  await esperarTexto("#seccion-cuentas", "Debes $2,500.60");
   const gastar = await grupo("Para gastar");
-  esperar(gastar.includes("Mercado Pago") && gastar.includes("Antes: Alarmas REST") && gastar.includes("$1,588.84") && gastar.includes("BBVA HD") && !gastar.includes("Klar"), gastar);
+  esperar(gastar.includes("Mercado Pago") && gastar.includes("Antes: Alarmas REST") && gastar.includes("$2,120.10") && gastar.includes("BBVA HD") && !gastar.includes("Klar"), gastar);
   esperar((await grupo("Ahorro, inversión y negocio")).includes("Klar"), await grupo("Ahorro, inversión y negocio"));
   esperar((await grupo("Tarjetas")).includes("Azul"), await grupo("Tarjetas"));
   const r = await texto(".cuentas__resumen");
-  esperar(r.includes("$59,588.84") && r.includes("$2,643.09") && r.includes("$56,945.75"), r);
+  esperar(r.includes("$60,120.10") && r.includes("$2,500.60") && r.includes("$57,619.50"), r);
   esperar(await page.locator(".mas-del-mes:not([open])").count() === 1, "el pronóstico y el Excel van plegados");
   await page.screenshot({ path: `${SHOTS}/cu-mi-mes.png`, fullPage: true });
 });
@@ -197,14 +197,14 @@ await paso("«Anotar gasto» = qué, cuánto y con qué pagaste; con tarjeta no 
   const chips = await page.locator(".capa .cuentas-con .chip").allInnerTexts();
   esperar(chips.some((x) => x.includes("💳 Azul")) && chips.some((x) => x.includes("Mercado Pago")) && !chips.some((x) => x.includes("Alarmas")), chips.join(","));
   await page.fill('.capa input[name="nombre"]', "Gasolina");
-  await page.fill('.capa input[name="monto"]', "599.08");
+  await page.fill('.capa input[name="monto"]', "600.50");
   await page.click('.capa .chip:has(input[name="cuentaId"][value="azul"])');
   esperar(await page.locator(".capa .solo-pago-tarjeta").isVisible(), "no dice que se suma a lo que debes");
   await page.screenshot({ path: `${SHOTS}/cu-anotar.png` });
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  const e = await esperarEstado((x) => x.cuentas.azul === -324217);
-  esperar(e.cuentas["mercado-pago"] === 158884 && e.cuentas["bbva-hd"] === 5000000 && e.cajas.azul === -324217 && e.crudas.azul === -324217, JSON.stringify(e));
+  const e = await esperarEstado((x) => x.cuentas.azul === -310110);
+  esperar(e.cuentas["mercado-pago"] === 212010 && e.cuentas["bbva-hd"] === 5000000 && e.cajas.azul === -310110 && e.crudas.azul === -310110, JSON.stringify(e));
   await esperarTexto("#seccion-gastos", "Gasolina");
 });
 
@@ -218,8 +218,8 @@ await paso("gasto con Mercado Pago (viene elegida la última, la tarjeta): baja 
   await page.click('.capa .chip:has(input[name="cuentaId"][value="mercado-pago"])');
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  const e = await esperarEstado((x) => x.cuentas["mercado-pago"] === 148884);
-  esperar(e.cajas["mercado-pago"] === 148884 && e.cuentas.azul === -324217, JSON.stringify(e));
+  const e = await esperarEstado((x) => x.cuentas["mercado-pago"] === 202010);
+  esperar(e.cajas["mercado-pago"] === 202010 && e.cuentas.azul === -310110, JSON.stringify(e));
 });
 
 await paso("Tarjetas: sin «La pagas con…»; pagar $1,000 desde BBVA HD baja esa cuenta y lo que debes, y no es gasto", async () => {
@@ -236,10 +236,10 @@ await paso("Tarjetas: sin «La pagas con…»; pagar $1,000 desde BBVA HD baja e
   await page.click('.capa button[type="submit"]');
   await sinHojas();
   await page.waitForSelector(".toast", { hasText: "Pagaste $1,000.00 a Azul desde BBVA HD" });
-  const e = await esperarEstado((x) => x.cuentas.azul === -224217);
-  esperar(e.cuentas["bbva-hd"] === 4900000 && e.crudas.azul === -224217 && e.crudas["bbva-hd"] === 4900000, JSON.stringify(e));
+  const e = await esperarEstado((x) => x.cuentas.azul === -210110);
+  esperar(e.cuentas["bbva-hd"] === 4900000 && e.crudas.azul === -210110 && e.crudas["bbva-hd"] === 4900000, JSON.stringify(e));
   await ir("dashboard");
-  await esperarTexto("#seccion-cuentas", "Debes $2,242.17");
+  await esperarTexto("#seccion-cuentas", "Debes $2,101.10");
   esperar((await texto("#seccion-gastos .seccion__titulo")) === gastos, "pagar la tarjeta no es gasto");
 });
 
@@ -292,7 +292,7 @@ await paso("Cuadrar: sin elegir caja; la diferencia queda en la misma cuenta", a
   await ir("cuadrar");
   await page.waitForSelector('[data-cuenta="mercado-pago"] [data-real]');
   esperar(!(await page.locator('[data-accion="caja"]').count()), "sigue «Dinero en una caja nueva»");
-  await page.fill('[data-cuenta="mercado-pago"] [data-real]', "1500");
+  await page.fill('[data-cuenta="mercado-pago"] [data-real]', "2031.26");
   await esperarTexto('[data-cuenta="mercado-pago"] [data-resultado]', "Faltan $11.16 en la app");
   esperar(!(await page.locator("[data-caja]").count()), "pide caja");
   await page.click('[data-accion="cuadrar"]');
@@ -302,8 +302,8 @@ await paso("Cuadrar: sin elegir caja; la diferencia queda en la misma cuenta", a
   await page.click('.confirmacion button[type="submit"]');
   await sinHojas();
   await page.waitForSelector(".toast", { hasText: "la app ya dice lo mismo que tus bancos" });
-  const e = await esperarEstado((x) => x.cuentas["mercado-pago"] === 150000);
-  esperar(e.crudas["mercado-pago"] === 150000, JSON.stringify(e));
+  const e = await esperarEstado((x) => x.cuentas["mercado-pago"] === 203126);
+  esperar(e.crudas["mercado-pago"] === 203126, JSON.stringify(e));
 });
 
 await paso("Metas: «¿De qué cuenta sale?» (sin tarjetas) y «＋ Cuenta nueva»; ☐ en Mi mes pasa el ahorro de cuenta a cuenta", async () => {
@@ -324,12 +324,12 @@ await paso("Metas: «¿De qué cuenta sale?» (sin tarjetas) y «＋ Cuenta nuev
   esperar(id, "no se creó la cuenta");
   const antes = (await estado()).cuentas["bbva-hd"];
   await ir("dashboard");
-  const fila = page.locator('#seccion-ahorro .fila--hoja:has-text("Remodelación")');
+  const fila = page.locator('#seccion-ahorro .fila--hoja:has-text("Enganche de casa")');
   await fila.waitFor({ timeout: 10000 });
   esperar((await fila.innerText()).includes("BBVA HD → Apartado viaje"), await fila.innerText());
   await fila.locator("button.casilla").click();
-  const e = await esperarEstado((x) => x.cuentas[id] === 2000000);
-  esperar(e.cuentas["bbva-hd"] === antes - 2000000 && e.crudas[id] === 2000000 && e.crudas["bbva-hd"] === antes - 2000000, JSON.stringify(e));
+  const e = await esperarEstado((x) => x.cuentas[id] === 3000000);
+  esperar(e.cuentas["bbva-hd"] === antes - 3000000 && e.crudas[id] === 3000000 && e.crudas["bbva-hd"] === antes - 3000000, JSON.stringify(e));
   await esperarTexto("#seccion-cuentas", "Apartado viaje");
   esperar((await grupo("Ahorro, inversión y negocio")).includes("Apartado viaje"), await grupo("Ahorro, inversión y negocio"));
 });
@@ -342,10 +342,10 @@ await paso("editar una compra de antes de simplificar: la tarjeta dice lo correc
   esperar(!(await page.locator('.form-mov select[name="cajaId"]').count()), "el formulario pide caja");
   await page.locator('.form-mov input[name="monto"]').fill("10000");
   await page.click('.form-mov button[type="submit"]');
-  const e = await esperarEstado((x) => x.cuentas.azul === -140846);
-  esperar(e.cajas.azul === -140846 && e.crudas["alarmas-rst"] === 1083371 && e.cajas["alarmas-rst"] === undefined, JSON.stringify(e));
+  const e = await esperarEstado((x) => x.cuentas.azul === -160020);
+  esperar(e.cajas.azul === -160020 && e.crudas["alarmas-rst"] === 1050090 && e.cajas["alarmas-rst"] === undefined, JSON.stringify(e));
   await ir("dashboard");
-  await esperarTexto("#seccion-cuentas", "Debes $1,408.46");
+  await esperarTexto("#seccion-cuentas", "Debes $1,600.20");
   const h = await hallazgos();
   esperar(!h.some((x) => /caja|Alarmas/i.test(x)), h.join(" | "));
 });

@@ -18,7 +18,7 @@ import { versionInstalada, buscarActualizacion, reinstalarArchivos, hayVersionPe
 import { toast, toastError } from "../../components/toast.js";
 import { confirmar } from "../../components/confirmation.js";
 
-export const FASE_APP = "Fase 2 · modo simple";
+export const FASE_APP = "Fase 3 · metas y respaldo";
 
 
 export function render(container, ctx) {

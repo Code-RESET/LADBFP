@@ -43,7 +43,7 @@ export function reporteMes({ mes, hoy, cajas = [], cuentas = [], categorias = []
 
   const b = balanceDelMes({ mes, obligaciones, deudas, recurrentes, agregados, categorias, hoy });
 
-  // Lo que se pagó con tarjeta de crédito dice con cuál ("Tarjeta Liverpool").
+  // Lo que se pagó con tarjeta de crédito dice con cuál ("Tarjeta Tienda Norte").
   const forma = (formaPago, cuentaId) => formaPago || (cuenta[cuentaId]?.tipo === "credito" ? `Tarjeta ${cuenta[cuentaId].nombre}` : "");
 
   // Gastos: fijos (con su estado) + los de una vez (ya pagados). Un pago a una deuda sin

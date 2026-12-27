@@ -60,7 +60,7 @@ export function abrirMeta(meta = {}) {
     titulo: editando ? meta.nombre : "Nueva meta de ahorro",
     contenido: html`<form class="form registro" data-cada="${cada}" data-ahorro="${ahorro === NUEVA ? "nueva" : "lista"}" novalidate>
       <label class="campo"><span class="campo__label">¿Para qué ahorras?</span>
-        <input name="nombre" maxlength="60" value="${meta.nombre || ""}" placeholder="Ej. Remodelación, Viaje, Fondo de emergencia" />
+        <input name="nombre" maxlength="60" value="${meta.nombre || ""}" placeholder="Ej. Enganche de casa, Viaje, Fondo de emergencia" />
         <span class="campo__error" data-error="nombre"></span></label>
 
       <div class="fila-2">

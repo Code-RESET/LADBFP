@@ -74,7 +74,7 @@ const elegir = (nombre, valor) => page.click(`.capa .chip:has(input[name="${nomb
 await page.goto(URL_APP);
 await page.fill("#login-email", "cajatarjeta@code-reset.mx"); await page.fill("#login-password", "secreto123"); await page.click("#login-btn");
 
-await paso("preparación: Sueldo personal $10,000 (Nu), HD Crédit $50,000 (BBVA HD) y tarjeta Azul SIN caja con 3 compras anotadas en Sueldo personal ($1,462.08)", async () => {
+await paso("preparación: Sueldo personal $10,000 (Nu), HD Crédit $50,000 (BBVA HD) y tarjeta Azul SIN caja con 3 compras anotadas en Sueldo personal ($1,420.50)", async () => {
   await page.click('[data-accion="sembrar"]', { timeout: 15000 });
   await page.waitForSelector(".form-saldos");
   await page.waitForFunction(() => document.querySelectorAll(".form-saldos select option").length > 5);
@@ -89,15 +89,15 @@ await paso("preparación: Sueldo personal $10,000 (Nu), HD Crédit $50,000 (BBVA
     const uid = getState().user.uid;
     cuentasRepo.guardar(uid, { id: "azul", nombre: "Azul", institucion: "BBVA", tipo: "credito", credito, activa: true, orden: 9 });
     const compra = (nota, monto) => ({ tipo: "gasto", fecha, montoCentavos: monto, cajaId: "sueldo-personal", cuentaId: "azul", categoriaId: "ga-casa", nota });
-    movimientosRepo.crearVarios(uid, [compra("Gasolina", 59908), compra("Cafenio", 11500), compra("Anualidad", 74800)]);
+    movimientosRepo.crearVarios(uid, [compra("Gasolina", 60050), compra("Cafetería", 12000), compra("Anualidad", 70000)]);
   }, { credito: CREDITO, fecha: AYER });
-  await esperarSaldos((s) => s["banco:Azul"] === -146208);
+  await esperarSaldos((s) => s["banco:Azul"] === -142050);
 });
 
-await paso("Mis cajas: Sueldo personal dice que debe $1,462.08 de tarjeta (por eso tiene menos que lo que hay en Nu)", async () => {
-  await esperarTexto(".seccion:has(.total-cajas)", "💳 debes $1,462.08");
+await paso("Mis cajas: Sueldo personal dice que debe $1,420.50 de tarjeta (por eso tiene menos que lo que hay en Nu)", async () => {
+  await esperarTexto(".seccion:has(.total-cajas)", "💳 debes $1,420.50");
   const f = await filaCaja("Sueldo personal").innerText();
-  esperar(f.includes("Nu\n💳 debes $1,462.08") && f.includes("$8,537.92"), f);
+  esperar(f.includes("Nu\n💳 debes $1,420.50") && f.includes("$8,579.50"), f);
   esperar(!(await filaCaja("HD Crédit").innerText()).includes("💳"), await filaCaja("HD Crédit").innerText());
 });
 
@@ -130,7 +130,7 @@ await paso("registro con 💳 Azul (sin caja): la caja queda sin elegir, la pide
   await page.waitForSelector('.toast:has-text("Azul se paga con HD Crédit")');
   esperar((await cajaDeAzul()) === "hd-credit", await cajaDeAzul());
   const s = await esperarSaldos((x) => x["HD Crédit"] === 4995000);
-  esperar(s["Sueldo personal"] === 853792 && s["banco:Azul"] === -151208 && s["banco:BBVA HD"] === 5000000 && s["banco:Nu"] === 1000000, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 857950 && s["banco:Azul"] === -147050 && s["banco:BBVA HD"] === 5000000 && s["banco:Nu"] === 1000000, JSON.stringify(s));
 });
 
 await paso("registro: al elegir 💳 Azul la caja cambia sola a HD Crédit; con «Débito / efectivo» regresa la que tenías", async () => {
@@ -157,28 +157,28 @@ await paso("registro: al elegir 💳 Azul la caja cambia sola a HD Crédit; con 
   const fila = await texto('#seccion-gastos .fila--hoja:has-text("$600.00")');
   esperar(fila.includes("HD Crédit · 💳 Azul"), fila);
   const s = await esperarSaldos((x) => x["HD Crédit"] === 4935000);
-  esperar(s["Sueldo personal"] === 853792 && s["banco:Azul"] === -211208, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 857950 && s["banco:Azul"] === -207050, JSON.stringify(s));
 });
 
-await paso("Tarjetas: «La pagas con HD Crédit» y avisa que Sueldo personal debe $1,462.08 → «Pasar todo»: el efectivo queda completo, lo que debes igual", async () => {
+await paso("Tarjetas: «La pagas con HD Crédit» y avisa que Sueldo personal debe $1,420.50 → «Pasar todo»: el efectivo queda completo, lo que debes igual", async () => {
   await ir("tarjetas");
   await esperarTexto(".tarjeta-credito", "La pagas con HD Crédit");
-  await esperarTexto(".tarjeta-credito__otras", "Sueldo personal debe $1,462.08");
+  await esperarTexto(".tarjeta-credito__otras", "Sueldo personal debe $1,420.50");
   await page.screenshot({ path: `${SHOTS}/ct-tarjetas-pasar.png`, fullPage: true });
   await page.click('.tarjeta-credito [data-pasar]');
   await page.waitForSelector('.toast:has-text("Todo lo de Azul lo paga ahora HD Crédit")');
   const s = await esperarSaldos((x) => x["Sueldo personal"] === 1000000);
-  esperar(s["HD Crédit"] === 4788792 && s["banco:Azul"] === -211208 && s["banco:Nu"] === 1000000 && s["banco:BBVA HD"] === 5000000, JSON.stringify(s));
+  esperar(s["HD Crédit"] === 4792950 && s["banco:Azul"] === -207050 && s["banco:Nu"] === 1000000 && s["banco:BBVA HD"] === 5000000, JSON.stringify(s));
   await page.waitForFunction(() => !document.querySelector(".tarjeta-credito__otras"));
-  esperar((await tarjetaAzul()).includes("Debes $2,112.08"), await tarjetaAzul());
+  esperar((await tarjetaAzul()).includes("Debes $2,070.50"), await tarjetaAzul());
 });
 
 await paso("Deshacer regresa todo; se vuelve a pasar con el botón", async () => {
   await page.click('.toast:has-text("Todo lo de Azul") .toast__accion');
-  await esperarSaldos((x) => x["Sueldo personal"] === 853792 && x["HD Crédit"] === 4935000);
-  await esperarTexto(".tarjeta-credito__otras", "Sueldo personal debe $1,462.08");
+  await esperarSaldos((x) => x["Sueldo personal"] === 857950 && x["HD Crédit"] === 4935000);
+  await esperarTexto(".tarjeta-credito__otras", "Sueldo personal debe $1,420.50");
   await page.click('.tarjeta-credito [data-pasar]');
-  await esperarSaldos((x) => x["Sueldo personal"] === 1000000 && x["HD Crédit"] === 4788792);
+  await esperarSaldos((x) => x["Sueldo personal"] === 1000000 && x["HD Crédit"] === 4792950);
 });
 
 await paso("Editar la tarjeta: otra caja → ofrece pasar lo de antes (Cancelar no mueve nada); de regreso no pregunta", async () => {
@@ -190,13 +190,13 @@ await paso("Editar la tarjeta: otra caja → ofrece pasar lo de antes (Cancelar 
   await page.waitForSelector(".confirmacion");
   await page.waitForTimeout(300);
   const msg = await texto(".capa:has(.confirmacion)");
-  esperar(msg.includes("¿Pasar todo a Sueldo personal?") && msg.includes("HD Crédit debe $2,112.08"), msg);
+  esperar(msg.includes("¿Pasar todo a Sueldo personal?") && msg.includes("HD Crédit debe $2,070.50"), msg);
   await page.click(".confirmacion [data-cancelar]");
   await sinHojas();
   await esperarTexto(".tarjeta-credito", "La pagas con Sueldo personal");
-  await esperarTexto(".tarjeta-credito__otras", "HD Crédit debe $2,112.08");
+  await esperarTexto(".tarjeta-credito__otras", "HD Crédit debe $2,070.50");
   const s = await saldos();
-  esperar(s["Sueldo personal"] === 1000000 && s["HD Crédit"] === 4788792, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 1000000 && s["HD Crédit"] === 4792950, JSON.stringify(s));
   await page.click('.tarjeta-credito [data-editar]');
   await hojaLista();
   await elegir("cajaId", "HD Crédit");
@@ -221,9 +221,9 @@ await paso("Editar y aceptar «Pasar todo»: sigue en Tarjetas y todo pasa a la 
     await esperarTexto(".tarjeta-credito", `La pagas con ${caja}`);
     esperar(page.url().endsWith("#/tarjetas"), page.url());
     const s = await esperarSaldos((x) => x["Sueldo personal"] === saldoSueldo);
-    esperar(s["Sueldo personal"] + s["HD Crédit"] === 5788792 && s["banco:Azul"] === -211208, JSON.stringify(s));
+    esperar(s["Sueldo personal"] + s["HD Crédit"] === 5792950 && s["banco:Azul"] === -207050, JSON.stringify(s));
   };
-  await cambiarA("Sueldo personal", 788792);
+  await cambiarA("Sueldo personal", 792950);
   await cambiarA("HD Crédit", 1000000);
   await page.waitForTimeout(300);
   esperar(!(await page.locator(".tarjeta-credito__otras").count()), "todo quedó en HD Crédit");
@@ -245,11 +245,11 @@ await paso("Pagar: sugiere el banco de la caja que la paga (BBVA HD); compra a m
 
 await paso("Mis cajas: el efectivo (Sueldo personal) completo; HD Crédit dice lo que debe de la tarjeta", async () => {
   await ir("dashboard");
-  await esperarTexto(".seccion:has(.total-cajas)", "💳 debes $2,112.08");
+  await esperarTexto(".seccion:has(.total-cajas)", "💳 debes $2,070.50");
   const sueldo = await filaCaja("Sueldo personal").innerText();
   const hd = await filaCaja("HD Crédit").innerText();
   esperar(!sueldo.includes("💳") && sueldo.includes("$10,000.00"), sueldo);
-  esperar(hd.includes("BBVA HD\n💳 debes $2,112.08") && hd.includes("$47,887.92"), hd);
+  esperar(hd.includes("BBVA HD\n💳 debes $2,070.50") && hd.includes("$47,929.50"), hd);
   // Mi mes se repinta cuando terminan de cargar los datos del mes (puede ser justo ahora): desplazar con una
   // búsqueda nueva dentro de la página, no con un elemento que ya pudo cambiar.
   await page.evaluate(() => [...document.querySelectorAll(".seccion:has(.total-cajas) .fila")]

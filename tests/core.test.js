@@ -38,7 +38,7 @@ test("esMontoValido: entero positivo", () => {
 
 test("formatMonto / centavosATexto", () => {
   assert.eq(formatMonto(350000), "$3,500.00");
-  assert.eq(formatMonto(-52100), "-$521.00");
+  assert.eq(formatMonto(-40200), "-$402.00");
   assert.eq(formatMonto(500, { signo: true }), "+$5.00");
   assert.eq(centavosATexto(350005), "3500.05");
   assert.eq(centavosATexto(-5), "-0.05");

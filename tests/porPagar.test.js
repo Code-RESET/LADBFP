@@ -12,7 +12,7 @@ function agregadosDe(movs, ag = {}) {
 const HOY = "2026-10-29"; // jueves
 const ob = (id, nombre, diaMes, monto, extra = {}) => ({ id, nombre, montoCentavos: monto, regla: { frecuencia: "mensual", diaMes, desde: "2026-10-01" },
   cajaId: "casa", cuentaId: "bbva", categoriaId: "ga-casa", activa: true, ...extra });
-const CUENTAS = [{ id: "bbva", nombre: "BBVA", tipo: "debito" }, { id: "cimaco", nombre: "Cimaco", tipo: "credito", credito: { diaCorte: 3, diaLimite: 3 } }];
+const CUENTAS = [{ id: "bbva", nombre: "BBVA", tipo: "debito" }, { id: "sur", nombre: "Tienda Sur", tipo: "credito", credito: { diaCorte: 3, diaLimite: 3 } }];
 
 test("por pagar: lo vencido primero, luego hoy, pronto (≤ 3 días) y la semana; lo pagado no sale", () => {
   const obligaciones = [ob("luz", "Luz", 29, 80000), ob("renta", "Renta", 31, 500000), ob("cel", "Celular", 25, 40000), ob("agua", "Agua", 5, 20000), ob("gym", "Gym", 20, 30000)];
@@ -27,22 +27,22 @@ test("por pagar: lo vencido primero, luego hoy, pronto (≤ 3 días) y la semana
 });
 
 test("por pagar: la tarjeta con su fecha límite; lo cargado a la tarjeta no se repite", () => {
-  const cimaco = CUENTAS[1];
-  const deudaInicial = { tipo: "ajuste", direccion: "salida", fecha: "2026-10-03", montoCentavos: 289227, cajaId: "casa", cuentaId: "cimaco", nota: "Deuda" };
+  const sur = CUENTAS[1];
+  const deudaInicial = { tipo: "ajuste", direccion: "salida", fecha: "2026-10-03", montoCentavos: 300050, cajaId: "casa", cuentaId: "sur", nota: "Deuda" };
   const ag = agregadosDe([deudaInicial]);
-  const movsCimaco = [{ id: "d1", ...construirMovimiento(deudaInicial) }];
-  const tv = { id: "tv", ...deudaDeMsi({ descripcion: "TV", montoCentavos: 1200000, meses: 12, fechaCompra: "2026-09-10", cajaId: "casa" }, cimaco,
+  const movsSur = [{ id: "d1", ...construirMovimiento(deudaInicial) }];
+  const tv = { id: "tv", ...deudaDeMsi({ descripcion: "TV", montoCentavos: 1200000, meses: 12, fechaCompra: "2026-09-10", cajaId: "casa" }, sur,
     { cuentaPagoId: "bbva", categoriaId: "ga-electrodomesticos" }) };
-  const netflix = ob("netflix", "Netflix", 30, 29900, { cuentaId: "cimaco" });
-  const estado = estadoTarjeta({ cuenta: cimaco, agregados: ag, deudas: [tv], movimientos: movsCimaco, hoy: HOY });
-  const lista = porPagar({ obligaciones: [netflix], deudas: [tv], agregados: ag, cuentas: CUENTAS, tarjetas: [{ cuenta: cimaco, estado }], hoy: HOY });
-  assert.eq(lista.map((x) => [x.tipo, x.nombre, x.fecha, x.urgencia, x.monto]), [["tarjeta", "Tarjeta Cimaco", "2026-11-03", "semana", 389227]]);
+  const netflix = ob("netflix", "Netflix", 30, 29900, { cuentaId: "sur" });
+  const estado = estadoTarjeta({ cuenta: sur, agregados: ag, deudas: [tv], movimientos: movsSur, hoy: HOY });
+  const lista = porPagar({ obligaciones: [netflix], deudas: [tv], agregados: ag, cuentas: CUENTAS, tarjetas: [{ cuenta: sur, estado }], hoy: HOY });
+  assert.eq(lista.map((x) => [x.tipo, x.nombre, x.fecha, x.urgencia, x.monto]), [["tarjeta", "Tarjeta Tienda Sur", "2026-11-03", "semana", 400050]]);
   // Sin el estado de la tarjeta (aún cargando), la mensualidad sale sola y Netflix no (se paga con la tarjeta).
   const sinEstado = porPagar({ obligaciones: [netflix], deudas: [tv], agregados: ag, cuentas: CUENTAS, hoy: HOY });
   assert.eq(sinEstado.map((x) => [x.nombre, x.fecha]), [["TV (a meses)", "2026-11-03"]]);
   // El 5 de noviembre, sin pagar: vencida hace 2 días.
-  const tarde = estadoTarjeta({ cuenta: cimaco, agregados: ag, deudas: [tv], movimientos: movsCimaco, hoy: "2026-11-05" });
-  const l2 = porPagar({ deudas: [tv], agregados: ag, cuentas: CUENTAS, tarjetas: [{ cuenta: cimaco, estado: tarde }], hoy: "2026-11-05" });
+  const tarde = estadoTarjeta({ cuenta: sur, agregados: ag, deudas: [tv], movimientos: movsSur, hoy: "2026-11-05" });
+  const l2 = porPagar({ deudas: [tv], agregados: ag, cuentas: CUENTAS, tarjetas: [{ cuenta: sur, estado: tarde }], hoy: "2026-11-05" });
   assert.eq(l2.map((x) => [x.urgencia, x.dias, cuandoVence(x)]), [["vencido", -2, "Se venció hace 2 días (3 nov)"]]);
   assert.eq(tituloPorPagar(l2), "¡Tienes un pago vencido!");
 });
@@ -61,11 +61,11 @@ test("por pagar: más de 7 días no sale; sin pendientes no hay aviso", () => {
   assert.eq([resumenPorPagar(pronto).nivel, tituloPorPagar(pronto)], ["naranja", "Se vienen 2 pagos"]);
 });
 
-test("por pagar: tarjeta que no se pagó y ya pasó su corte siguiente (Cimaco) — vencida desde su fecha límite", () => {
-  const cimaco = { id: "cimaco", nombre: "Cimaco", tipo: "credito", credito: { diaCorte: 3, diaLimite: 3 } };
-  const compra = { id: "c1", ...construirMovimiento({ tipo: "gasto", fecha: "2026-09-20", montoCentavos: 289227, cajaId: "casa", cuentaId: "cimaco", categoriaId: "ga-casa" }) };
+test("por pagar: tarjeta que no se pagó y ya pasó su corte siguiente (Tienda Sur) — vencida desde su fecha límite", () => {
+  const sur = { id: "sur", nombre: "Tienda Sur", tipo: "credito", credito: { diaCorte: 3, diaLimite: 3 } };
+  const compra = { id: "c1", ...construirMovimiento({ tipo: "gasto", fecha: "2026-09-20", montoCentavos: 300050, cajaId: "casa", cuentaId: "sur", categoriaId: "ga-casa" }) };
   const ag = agregadosDe([compra]);
-  const estado = estadoTarjeta({ cuenta: cimaco, agregados: ag, movimientos: [compra], hoy: "2026-11-06" });
-  const lista = porPagar({ agregados: ag, cuentas: [cimaco], tarjetas: [{ cuenta: cimaco, estado }], hoy: "2026-11-06" });
-  assert.eq(lista.map((x) => [x.nombre, x.fecha, x.urgencia, cuandoVence(x), x.monto]), [["Tarjeta Cimaco", "2026-11-03", "vencido", "Se venció hace 3 días (3 nov)", 289227]]);
+  const estado = estadoTarjeta({ cuenta: sur, agregados: ag, movimientos: [compra], hoy: "2026-11-06" });
+  const lista = porPagar({ agregados: ag, cuentas: [sur], tarjetas: [{ cuenta: sur, estado }], hoy: "2026-11-06" });
+  assert.eq(lista.map((x) => [x.nombre, x.fecha, x.urgencia, cuandoVence(x), x.monto]), [["Tarjeta Tienda Sur", "2026-11-03", "vencido", "Se venció hace 3 días (3 nov)", 300050]]);
 });

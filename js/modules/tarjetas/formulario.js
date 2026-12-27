@@ -56,7 +56,7 @@ export function abrirTarjeta(tarjeta = {}) {
     titulo: editando ? tarjeta.nombre : "Nueva tarjeta de crédito",
     contenido: html`<form class="form registro" novalidate>
       <label class="campo"><span class="campo__label">Nombre de la tarjeta</span>
-        <input name="nombre" maxlength="40" value="${tarjeta.nombre || ""}" placeholder="Ej. Liverpool, Nu, BBVA Azul" autocomplete="off" />
+        <input name="nombre" maxlength="40" value="${tarjeta.nombre || ""}" placeholder="Ej. Tienda Norte, Nu, BBVA Azul" autocomplete="off" />
         <span class="campo__error" data-error="nombre"></span></label>
 
       <div class="fila-2">

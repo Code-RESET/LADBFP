@@ -54,12 +54,12 @@ test("TRANSFERENCIA: A $10,000 → B $3,000 ⇒ A $7,000, B $3,000, patrimonio $
 
 test("TRANSFERENCIA: HD Crédit → Nu $3,500 (ejemplo de la sección 15)", () => {
   const ag = {};
-  aplicar(ag, null, mov({ tipo: "apertura", montoCentavos: 1515500, cajaId: "hd", cuentaId: "bbva" }));
+  aplicar(ag, null, mov({ tipo: "apertura", montoCentavos: 1400100, cajaId: "hd", cuentaId: "bbva" }));
   aplicar(ag, null, mov({ tipo: "transferencia", montoCentavos: 350000, cajaId: "hd", cuentaId: "bbva", cajaDestinoId: "sueldo", cuentaDestinoId: "nu" }));
   const s = saldosPor(ag, "porCaja");
-  assert.eq(s.hd, 1515500 - 350000);
+  assert.eq(s.hd, 1400100 - 350000);
   assert.eq(s.sueldo, 350000);
-  assert.eq(patrimonio(ag), 1515500);
+  assert.eq(patrimonio(ag), 1400100);
 });
 
 // ---------- Integridad (sección 37) ----------
@@ -213,7 +213,7 @@ test("conteo desde agregados por caja, cuenta y mes (para el total de la paginac
 
 test("posible duplicado: mismo movimiento en menos de 10 minutos", () => {
   const ahora = 1_800_000_000_000;
-  const nuevo = mov({ tipo: "gasto", montoCentavos: 69000, cajaId: "A", categoriaId: "g-casa" });
+  const nuevo = mov({ tipo: "gasto", montoCentavos: 59700, cajaId: "A", categoriaId: "g-casa" });
   const previo = { ...nuevo, id: "x", ts: ahora - 60_000 };
   assert.ok(buscarDuplicado(nuevo, [previo], { ahora }));
   assert.no(buscarDuplicado(nuevo, [{ ...previo, ts: ahora - 3_600_000 }], { ahora }), "una hora después no es duplicado");

@@ -3,7 +3,7 @@
 // Hojas de alta/edición: obligación, deuda, ingreso o
 // transferencia programada y presupuesto. Las validaciones
 // viven en domain/ (compromisos.js, presupuesto.js).
-// Se pueden abrir prellenadas (sugerencias con tus datos).
+// Se pueden abrir prellenadas (ejemplos de sugerencias.js).
 // ============================================================
 
 import { html, render as renderHtml } from "../../core/dom.js";

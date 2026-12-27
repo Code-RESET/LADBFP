@@ -60,7 +60,7 @@ async function esperarTexto(sel, fragmento, timeout = 10000) {
 await page.goto(URL_APP);
 await page.fill("#login-email", "cuadre@code-reset.mx"); await page.fill("#login-password", "secreto123"); await page.click("#login-btn");
 
-await paso("preparación: HD Crédit $50,000 en BBVA, Sueldo personal $10,000 en Nu y tarjeta Liverpool que debía $4,000", async () => {
+await paso("preparación: HD Crédit $50,000 en BBVA, Sueldo personal $10,000 en Nu y tarjeta Tienda Norte que debía $4,000", async () => {
   await page.click('[data-accion="sembrar"]', { timeout: 15000 });
   await page.waitForSelector(".form-saldos");
   await page.waitForFunction(() => document.querySelectorAll(".form-saldos select option").length > 5);
@@ -71,7 +71,7 @@ await paso("preparación: HD Crédit $50,000 en BBVA, Sueldo personal $10,000 en
   await ir("tarjetas");
   await page.click('.hoja-vacia[data-accion="nueva-tarjeta"]');
   await hojaLista();
-  await page.fill('.capa input[name="nombre"]', "Liverpool");
+  await page.fill('.capa input[name="nombre"]', "Tienda Norte");
   await page.fill('.capa input[name="diaCorte"]', "15");
   await page.fill('.capa input[name="diaLimite"]', "5");
   await page.fill('.capa input[name="deuda"]', "4000");
@@ -88,7 +88,7 @@ await paso("Más → Cuadrar con mis bancos: lo que tienes, lo que debes y una t
   const r = await texto(".cuadre__resumen");
   esperar(r.includes("$60,000.00") && r.includes("$4,000.00") && r.includes("$56,000.00"), r);
   esperar((await fila("BBVA HD").innerText()).includes("$50,000.00"), await fila("BBVA HD").innerText());
-  esperar((await fila("Liverpool").innerText()).includes("Debes en la app"), await fila("Liverpool").innerText());
+  esperar((await fila("Tienda Norte").innerText()).includes("Debes en la app"), await fila("Tienda Norte").innerText());
   esperar(await page.locator('[data-accion="cuadrar"]').isDisabled(), "sin cambios no se puede cuadrar");
 });
 
@@ -107,26 +107,26 @@ await paso("escribir lo del banco: BBVA faltan $3,000 (HD Crédit), Nu sobran $1
   esperar((await texto('[data-accion="cuadrar"]')) === "Cuadrar 2 cuentas", await texto('[data-accion="cuadrar"]'));
 });
 
-await paso("banco que faltaba: BanCoppel con su apartado ($64,276) entra como saldo inicial de HD Crédit", async () => {
+await paso("banco que faltaba: Banco Uno con su apartado ($62,000) entra como saldo inicial de HD Crédit", async () => {
   await page.click('[data-accion="banco"]');
   await hojaLista();
-  await page.fill('.capa input[name="nombre"]', "BanCoppel");
+  await page.fill('.capa input[name="nombre"]', "Banco Uno");
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  await page.waitForSelector('.cuadre:has(.cuadre__nombre:text-is("BanCoppel"))');
+  await page.waitForSelector('.cuadre:has(.cuadre__nombre:text-is("Banco Uno"))');
   // Lo escrito antes sigue ahí.
   esperar((await fila("BBVA HD").locator("[data-real]").inputValue()) === "53000", "se perdió lo escrito en BBVA");
-  await fila("BanCoppel").locator("[data-real]").fill("64276");
-  await resultadoDe("BanCoppel", "Faltan $64,276.00 en la app (saldo inicial)");
-  await fila("BanCoppel").locator("[data-caja]").selectOption("hd-credit");
-  await resultadoDe("BanCoppel", "Se suman a");
+  await fila("Banco Uno").locator("[data-real]").fill("62000");
+  await resultadoDe("Banco Uno", "Faltan $62,000.00 en la app (saldo inicial)");
+  await fila("Banco Uno").locator("[data-caja]").selectOption("hd-credit");
+  await resultadoDe("Banco Uno", "Se suman a");
 });
 
-await paso("tarjeta: Liverpool dice $37,000 → debes $33,000 más; avisa si la caja quedaría en negativo", async () => {
-  await fila("Liverpool").locator("[data-real]").fill("37000");
-  await resultadoDe("Liverpool", "Debes $33,000.00 más que en la app");
-  esperar((await fila("Liverpool").innerText()).includes("quedaría en"), "Sueldo personal quedaría en negativo");
-  await fila("Liverpool").locator("[data-caja]").selectOption("hd-credit");
+await paso("tarjeta: Tienda Norte dice $37,000 → debes $33,000 más; avisa si la caja quedaría en negativo", async () => {
+  await fila("Tienda Norte").locator("[data-real]").fill("37000");
+  await resultadoDe("Tienda Norte", "Debes $33,000.00 más que en la app");
+  esperar((await fila("Tienda Norte").innerText()).includes("quedaría en"), "Sueldo personal quedaría en negativo");
+  await fila("Tienda Norte").locator("[data-caja]").selectOption("hd-credit");
   await page.waitForFunction(() => !document.querySelector('.cuadre:has([data-caja]) .cuadre__aviso'));
   await page.screenshot({ path: `${SHOTS}/cuadre-antes.png`, fullPage: true });
 });
@@ -136,19 +136,19 @@ await paso("Cuadrar 4 cuentas en un paso → la app dice lo mismo que los bancos
   await page.click('[data-accion="cuadrar"]');
   await hojaLista();
   const m = await texto(".confirmacion__mensaje");
-  esperar(m.includes("BBVA HD: +$3,000.00 en HD Crédit") && m.includes("Nu: −$1,999.99 en Sueldo personal") && m.includes("Liverpool: −$33,000.00 en HD Crédit"), m);
+  esperar(m.includes("BBVA HD: +$3,000.00 en HD Crédit") && m.includes("Nu: −$1,999.99 en Sueldo personal") && m.includes("Tienda Norte: −$33,000.00 en HD Crédit"), m);
   await page.click('.confirmacion button[type="submit"]');
   await sinHojas();
   await page.waitForSelector(".toast", { hasText: "la app ya dice lo mismo que tus bancos" });
-  await esperarTexto(".cuadre__resumen", "$125,276.01");
+  await esperarTexto(".cuadre__resumen", "$123,000.01");
   let s = await saldos();
-  esperar(s["banco:BBVA HD"] === 5300000 && s["banco:Nu"] === 800001 && s["banco:BanCoppel"] === 6427600 && s["banco:Liverpool"] === -3700000, JSON.stringify(s));
-  esperar(s["HD Crédit"] === 5000000 + 300000 + 6427600 - 3300000 && s["Sueldo personal"] === 1000000 - 400000 - 199999, JSON.stringify(s));
+  esperar(s["banco:BBVA HD"] === 5300000 && s["banco:Nu"] === 800001 && s["banco:Banco Uno"] === 6200000 && s["banco:Tienda Norte"] === -3700000, JSON.stringify(s));
+  esperar(s["HD Crédit"] === 5000000 + 300000 + 6200000 - 3300000 && s["Sueldo personal"] === 1000000 - 400000 - 199999, JSON.stringify(s));
   esperar(!(await page.locator(".cuadre [data-real]").evaluateAll((els) => els.some((e) => e.value))), "los campos deberían quedar vacíos");
   await page.click(".toast__accion"); // Deshacer
   await page.waitForFunction(() => document.querySelector(".cuadre__resumen")?.innerText.includes("$60,000.00"));
   s = await saldos();
-  esperar(s["banco:BBVA HD"] === 5000000 && s["banco:Liverpool"] === -400000 && s["banco:BanCoppel"] === 0, JSON.stringify(s));
+  esperar(s["banco:BBVA HD"] === 5000000 && s["banco:Tienda Norte"] === -400000 && s["banco:Banco Uno"] === 0, JSON.stringify(s));
 });
 
 await paso("otra vez y ahora sí: los ajustes no son ingresos ni gastos de Mi mes", async () => {
@@ -158,8 +158,8 @@ await paso("otra vez y ahora sí: los ajustes no son ingresos ni gastos de Mi me
     return a.reduce((t, m) => t + Object.values(m.porCaja || {}).reduce((x, c) => x + (c.gas || 0) + (c.ing || 0), 0), 0);
   });
   await fila("BBVA HD").locator("[data-real]").fill("53000");
-  await fila("Liverpool").locator("[data-real]").fill("37000");
-  await fila("Liverpool").locator("[data-caja]").selectOption("hd-credit");
+  await fila("Tienda Norte").locator("[data-real]").fill("37000");
+  await fila("Tienda Norte").locator("[data-caja]").selectOption("hd-credit");
   await page.click('[data-accion="cuadrar"]');
   await hojaLista();
   await page.click('.confirmacion button[type="submit"]');

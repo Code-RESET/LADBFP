@@ -1,7 +1,7 @@
 // ============================================================
 // tests/e2e/fase3.e2e.mjs — Fase 3, entrega 1: Metas de ahorro y
 // Respaldo. Dev: emuladores + servidor local (ver e2e.mjs).
-//   Meta $300,000 a $20,000/mes → 15 aportaciones, ¿te alcanza?,
+//   Meta $450,000 a $30,000/mes → 15 aportaciones, ¿te alcanza?,
 //   aportar con ☐ en Mi mes, aportar/sacar desde Metas, y
 //   respaldo descargado y restaurado en una cuenta vacía con
 //   los mismos saldos.
@@ -45,7 +45,7 @@ const texto = (sel) => page.locator(sel).first().innerText();
 async function hojaLista() { await page.waitForSelector(".capa--visible"); await page.waitForTimeout(300); }
 async function sinHojas() { await page.waitForFunction(() => !document.querySelector(".capa")); }
 const ir = (ruta) => page.goto(URL_APP.replace(/#.*/, "") + `#/${ruta}`);
-const tarjeta = () => texto('.meta:has-text("Remodelación")');
+const tarjeta = () => texto('.meta:has-text("Enganche de casa")');
 const saldos = () => page.evaluate(async () => {
   const { getState } = await import("/js/core/state.js");
   const { saldosPor } = await import("/js/domain/saldos.js");
@@ -83,62 +83,62 @@ await paso("preparación: cajas, saldo inicial y 3 meses de historia en HD Créd
   await page.waitForFunction(() => document.querySelector("#sync-estado")?.hidden !== false, null, { timeout: 15000 });
 });
 
-await paso("Metas: vacío con ejemplo; crear Remodelación $300,000 a $20,000/mes con caja nueva", async () => {
+await paso("Metas: vacío con ejemplo; crear Enganche de casa $450,000 a $30,000/mes con caja nueva", async () => {
   await page.click('.tabbar a[href="#/mas"]');
   await page.click('#app-content a[href="#/metas"]');
   await page.waitForSelector('[data-accion="sugerencia-meta"]');
   await page.click('[data-accion="sugerencia-meta"]');
   await hojaLista();
-  esperar((await page.locator('.capa input[name="nombre"]').inputValue()) === "Remodelación", "sugerencia sin nombre");
+  esperar((await page.locator('.capa input[name="nombre"]').inputValue()) === "Enganche de casa", "sugerencia sin nombre");
   await page.fill('.capa input[name="dia"]', String(DIA));
   await page.click('.capa .chip:has(input[name="cajaOrigenId"]):has-text("HD Crédit")');
   esperar(await page.locator('.capa input[name="nombreCaja"]').isVisible(), "debería pedir el nombre de la caja nueva");
-  esperar((await page.locator('.capa input[name="nombreCaja"]').inputValue()) === "Ahorro Remodelación", "nombre de caja sugerido");
+  esperar((await page.locator('.capa input[name="nombreCaja"]').inputValue()) === "Ahorro Enganche de casa", "nombre de caja sugerido");
   await page.click('.capa .chip:has(input[name="bancoCaja"]):has-text("Nu")');
   await page.screenshot({ path: `${SHOTS}/f3-nueva-meta.png` });
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  await page.waitForSelector('.meta:has-text("Remodelación")');
+  await page.waitForSelector('.meta:has-text("Enganche de casa")');
   const t = await tarjeta();
-  esperar(t.includes("$0 de $300,000") && t.includes("Te faltan $300,000") && t.includes("15 aportaciones de $20,000 cada mes"), t);
-  esperar(t.includes("No alcanza") && t.includes("le sobran $12,000 al mes") && t.includes("pide $20,000"), t);
+  esperar(t.includes("$0 de $450,000") && t.includes("Te faltan $450,000") && t.includes("15 aportaciones de $30,000 cada mes"), t);
+  esperar(t.includes("No alcanza") && t.includes("le sobran $12,000 al mes") && t.includes("pide $30,000"), t);
   esperar(t.includes("Terminas en"), t);
   await page.screenshot({ path: `${SHOTS}/f3-metas.png`, fullPage: true });
 });
 
-await paso("Mi mes: Ahorro ☐ → ☑ pasa $20,000 a la caja de la meta (no cuenta como gasto)", async () => {
+await paso("Mi mes: Ahorro ☐ → ☑ pasa $30,000 a la caja de la meta (no cuenta como gasto)", async () => {
   await ir("dashboard");
   await page.waitForSelector("#seccion-ahorro");
   const antes = await saldos();
   const quedan = await texto(".hero__monto");
-  const fila = page.locator('#seccion-ahorro .fila--hoja:has-text("Remodelación")');
-  esperar((await fila.innerText()).includes("HD Crédit → Ahorro Remodelación"), await fila.innerText());
+  const fila = page.locator('#seccion-ahorro .fila--hoja:has-text("Enganche de casa")');
+  esperar((await fila.innerText()).includes("HD Crédit → Ahorro Enganche de casa"), await fila.innerText());
   await fila.locator("button.casilla").click();
   await page.waitForSelector('#seccion-ahorro button.casilla[aria-checked="true"]');
-  await page.waitForFunction((n) => document.querySelector(".seccion:has(.total-cajas)")?.innerText.includes("Ahorro Remodelación") && true, null);
+  await page.waitForFunction((n) => document.querySelector(".seccion:has(.total-cajas)")?.innerText.includes("Ahorro Enganche de casa") && true, null);
   await page.waitForTimeout(500);
   const despues = await saldos();
-  esperar(despues["HD Crédit"] === antes["HD Crédit"] - 2000000 && despues["Ahorro Remodelación"] === 2000000, JSON.stringify(despues));
+  esperar(despues["HD Crédit"] === antes["HD Crédit"] - 3000000 && despues["Ahorro Enganche de casa"] === 3000000, JSON.stringify(despues));
   esperar((await texto(".hero__monto")) === quedan, "Te quedan no debe cambiar por ahorrar");
   await page.screenshot({ path: `${SHOTS}/f3-mi-mes-ahorro.png`, fullPage: true });
 });
 
 await paso("Metas: avance 6% y 14 aportaciones; Aportar $10,000 y sacar $5,000", async () => {
   await ir("metas");
-  await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("$20,000 de $300,000"));
+  await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("$30,000 de $450,000"));
   esperar((await tarjeta()).includes("6%") && (await tarjeta()).includes("14 aportaciones"), await tarjeta());
   await page.click('[data-aportar]');
   await hojaLista();
   await page.fill('.capa input[name="monto"]', "10000");
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("$30,000 de $300,000"));
+  await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("$40,000 de $450,000"));
   await page.click('[data-retirar]');
   await hojaLista();
   await page.fill('.capa input[name="monto"]', "5000");
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("$25,000 de $300,000"));
+  await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("$35,000 de $450,000"));
 });
 
 await paso("editar la meta a $10,000 al mes → «Te alcanza»", async () => {
@@ -148,7 +148,7 @@ await paso("editar la meta a $10,000 al mes → «Te alcanza»", async () => {
   await page.click('.capa button[type="submit"]');
   await sinHojas();
   await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("Te alcanza"));
-  esperar((await tarjeta()).includes("28 aportaciones de $10,000"), await tarjeta()); // faltan $275,000
+  esperar((await tarjeta()).includes("42 aportaciones de $10,000"), await tarjeta()); // faltan $415,000
 });
 
 let respaldo = null;
@@ -193,7 +193,7 @@ await paso("Restaurar el respaldo en una cuenta vacía: mismos saldos, metas y m
   await sinHojas();
   await ir("dashboard");
   await page.waitForSelector(".hero", { timeout: 20000 });
-  await page.waitForFunction(() => document.querySelector(".seccion:has(.total-cajas)")?.innerText.includes("Ahorro Remodelación"), null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelector(".seccion:has(.total-cajas)")?.innerText.includes("Ahorro Enganche de casa"), null, { timeout: 20000 });
   const restaurados = await saldos();
   esperar(JSON.stringify(restaurados) === JSON.stringify(saldosOriginales), `${JSON.stringify(restaurados)} ≠ ${JSON.stringify(saldosOriginales)}`);
   const anulados = await page.evaluate(async () => {
@@ -204,7 +204,7 @@ await paso("Restaurar el respaldo en una cuenta vacía: mismos saldos, metas y m
   });
   esperar(JSON.stringify(anulados) === JSON.stringify(["Lo registré dos veces"]), JSON.stringify(anulados));
   await ir("metas");
-  await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("$25,000 de $300,000"));
+  await page.waitForFunction(() => document.querySelector(".meta")?.innerText.includes("$35,000 de $450,000"));
 });
 
 await paso("restaurar el mismo respaldo otra vez no duplica nada", async () => {

@@ -9,7 +9,7 @@ function ejemplo() {
   return construirRespaldo({
     uid: "u1", version: "v1.8.0", exportadoEn: "2026-10-11T20:00:00.000Z",
     colecciones: { cajas: [{ id: "a", nombre: "Personal", tipo: "operativa", createdAt: ts }], cuentas: [{ id: "c", nombre: "HSBC", tipo: "debito" }],
-      metas: [{ id: "m1", nombre: "Remodelación" }] },
+      metas: [{ id: "m1", nombre: "Enganche de casa" }] },
     movimientos: [
       mov("m1", { historial: [{ id: "h1", accion: "crear", cambios: { montoCentavos: { despues: 50000 } }, ts: 1, en: ts }] }),
       mov("m2", { estado: "anulado", anulacion: { motivo: "duplicado", ts: 5 } }),

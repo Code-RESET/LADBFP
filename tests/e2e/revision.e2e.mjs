@@ -341,6 +341,17 @@ await paso("modo cuentas: desactivar una tarjeta también desactiva su caja (ant
   esperar(activa === false, `su caja quedó activa: ${activa}`);
 });
 
+await paso("teléfono: «Puedes gastar» y las cifras de deudas se leen completas (antes salían cortadas)", async () => {
+  const cortadas = [];
+  for (const tab of ["resumen", "deudas"]) {
+    await ir(`plan?tab=${tab}`);
+    await page.waitForSelector(tab === "resumen" ? ".tabla-plan" : ".kpi__valor");
+    cortadas.push(...await page.evaluate(() => [...document.querySelectorAll(".kpi__valor, .card--lista:has(.tabla-plan)")]
+      .filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.className + ": " + e.textContent.trim().slice(0, 30))));
+  }
+  esperar(!cortadas.length, cortadas.join(" | ").replace(/\s+/g, " "));
+});
+
 await paso("la app abierta de un día para otro se actualiza al volver (un gasto que venció ayer sale vencido)", async () => {
   await page.evaluate(async (fecha) => {
     const { obligacionesRepo } = await import("/js/data/planRepo.js");

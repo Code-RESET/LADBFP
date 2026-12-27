@@ -2,7 +2,7 @@
 
 > Aprobada por Angel el 2026-10-01 con todas las propuestas por defecto del anexo
 > (decisiones 1–6). **Fase 1 implementada** — ver estado y pruebas en el README.
-> Pendiente: datos de la decisión 7 (montos de deudas y gastos IMSS) para la Fase 2.
+> Pendiente: datos de la decisión 7 (montos de deudas y gastos fijos) para la Fase 2.
 
 **Ajustes durante la implementación de la Fase 1** (no cambian la arquitectura):
 - Paginación de movimientos con filtro por mes: se usa rango sobre `fecha` en vez del campo `mes`, así bastan 6 índices compuestos en lugar de 12.
@@ -13,6 +13,18 @@
 Fecha: 2026-10-01 · Repo: `Code-RESET/LADBFP` (parte del boilerplate Code-Reset)
 
 ---
+
+## Revisión completa (v2.1.0)
+
+Cada error se reprodujo con una prueba que falla en la v2.0.2 (`tests/regresiones.test.js`, `tests/e2e/revision.e2e.mjs` y los pasos nuevos de `tests/e2e/actualizar.e2e.mjs`). Sin cambios en `firestore.rules` ni en el modelo de datos.
+- **Dinero** (`domain/compromisos.js → cuotasDeuda`): un solo lugar reparte lo que se debe entre las cuotas, en orden de fecha. Antes un pago parcial se descontaba dos veces y Mi mes pedía cuotas de más al final de una deuda. `parseMonto` ya no lee «3500,50» como $350,050: la coma solo separa miles.
+- **Doble toque**: una hoja cerrándose ya no responde (`components/modal.js`) y ☐ no paga dos veces (`components/marcarPagado.js`).
+- **Errores silenciosos**: `core/fallos.js` avisa de todo error que nadie atrapó (máximo una vez por minuto el mismo). `js/arranque.js` (script normal, sin dependencias) muestra «Reintentar» si la app no logra abrir. `confirmarSinEsperar` sin `onError` deja pasar el error al aviso global.
+- **Listas al día**: `state.revisionMovimientos` sube con cada movimiento guardado en este dispositivo; renombrar o cambiar de día no mueve ningún total y las pantallas no se enteraban. Al cambiar el día con la app abierta se vuelve a pintar.
+- **Respaldo y Verificar saldos** leen siempre del servidor (`getDocsFromServer`): con señal débil podían usar una caché incompleta sin decirlo.
+- **PWA**: `index.html` sale de la caché como los demás archivos (con señal débil la app se quedaba en blanco) y al activarse solo borra cachés `finanzas-reset-*`, porque en GitHub Pages todas las apps del mismo usuario comparten origen.
+- **Teléfono**: en Plan, la columna «Puedes gastar» y las cifras de deudas y proyección se leen completas (salían cortadas).
+- **Datos personales**: el repositorio es público. Sugerencias, pruebas y documentos usan montos y nombres ficticios.
 
 ## «Actualizar la app» que sí actualiza (v2.0.2)
 
@@ -44,7 +56,7 @@ Angel: «la aplicación aún me confunde mucho». Lo que confundía eran las **d
 
 ## Juntar con otra caja (v1.13.0)
 
-Angel: «la caja de Alarmas REST no debe tener ese dinero». Tenía dos cajas para lo mismo: «Alarmas RST» (la suya, ya desactivada) y «Alarmas REST» (la de la siembra). La deuda de la tarjeta estaba en la vieja, así que al pagar la tarjeta desde Mercado Pago el pago salió de la vieja (−$8,190.62 en Mercado Pago) y «Alarmas REST» se quedó con sus $9,779.46: el banco sumaba bien ($1,588.84) pero cada caja no. Lo mismo, más chico, con «Inversión HD credit» / «HD Crédit» en Bancoppel. Una caja desactivada que no quedó en $0 desaparece de las listas pero sigue contando.
+Angel: una caja mostraba dinero que no era suyo. Tenía dos cajas para lo mismo: «Alarmas RST» (la suya, ya desactivada) y «Alarmas REST» (la de la siembra). La deuda de la tarjeta estaba en la vieja, así que al pagar la tarjeta desde Mercado Pago el pago salió de la vieja (montos de ejemplo: −$8,000.30 en Mercado Pago) y «Alarmas REST» se quedó con sus $10,120.40: el banco sumaba bien ($2,120.10) pero cada caja no. Lo mismo, más chico, con «HD Crédit viejo» / «HD Crédit» en Banco Uno. Una caja desactivada que no quedó en $0 desaparece de las listas pero sigue contando.
 - **`domain/juntar.js`**: `movimientosParaJuntar` crea una transferencia dentro de cada banco o tarjeta donde la caja vieja no está en $0 (de la vieja a la otra si tiene dinero; al revés si está en negativo o debe): la vieja queda en $0 y ningún banco ni tarjeta cambia (`efectoEnCuenta` = 0, no es pago). `cambiosParaJuntar` pasa a la otra caja lo que usa la vieja: gastos fijos, deudas y compras a meses, ingresos y transferencias programadas (su caja y, si pagaban desde un banco, el banco de la otra caja; con tarjeta se queda la tarjeta), metas, presupuestos (y sus coberturas) y la caja sugerida de bancos y tarjetas. Lo que quedaría de una caja a la misma no se cambia y se avisa. `cajaParecida` sugiere la caja de nombre parecido.
 - **`modules/cajas/juntar.js`**: la hoja muestra lo que tiene la caja, lo que la usa y cómo quedará la otra (por banco y tarjeta, y el total) antes de juntar. Movimientos en un batch, cambios de plan, desactivar la vieja y Deshacer. Se abre desde el aviso rojo en Cajas o desde la hoja de la caja (encima de ella, que se cierra al juntar).
 - **Avisos**: Cajas (aviso con botón por cada desactivada que no quedó en $0), Mis cajas («· desactivada»), Revisar mis datos (error con lo que tiene en cada banco) y el diálogo de Desactivar (advierte si tiene dinero y sugiere juntarla).
@@ -61,11 +73,11 @@ Angel: «cuando compro algo con la tarjeta de crédito también se suma a efecti
 
 ## Aviso grande «Por pagar» y avisos en el calendario (v1.11.0)
 
-Angel: «se me pasó pagar Cimaco y tuve que pagar recargos». Antes los pagos vencidos solo salían como consejo (que se podía cerrar) y las tarjetas no avisaban:
+Angel: se le pasó una fecha de pago de una tarjeta. Antes los pagos vencidos solo salían como consejo (que se podía cerrar) y las tarjetas no avisaban:
 - **`domain/porPagar.js`**: junta lo vencido (hasta un mes atrás) y lo que vence en 7 días: gastos fijos, deudas, mensualidades a meses y **tarjetas** (pago para no generar intereses). Lo cargado a una tarjeta no se repite (va dentro del pago de la tarjeta). Urgencia: vencido · hoy · pronto (≤ 3 días) · semana.
 - **Mi mes**: el aviso va **hasta arriba**, antes del cielo, en rojo/naranja/amarillo, con cada pago, su monto, «Se venció hace 2 días» / «Vence HOY» y un botón: «Ya lo pagué» (lo marca ☑, con Deshacer) o «Pagar» (abre el pago de la tarjeta). No se puede cerrar. El consejo ya no repite pagos (`consejo({ omitirPagos })`).
 - **En todas las pantallas** (`services/avisos.js`): globo «⚠ N por pagar» en la barra de arriba (rojo con latido si algo venció o vence hoy; naranja si vence en 3 días) que lleva a Mi mes, y el número en el ícono de la app donde el sistema lo permite (Badging API).
-- **Tarjetas vencidas de verdad** (`domain/tarjetas.js`): ahora se revisa también el estado de cuenta **anterior** (se leen los movimientos de los dos últimos cortes). Si no se pagó a tiempo, la tarjeta queda **vencida** aunque ya haya pasado el corte siguiente (antes mostraba la nueva fecha límite). Y en tarjetas cuya fecha límite cae el mismo día del corte siguiente (Cimaco: corte 3, paga el 3), ese día se pide el estado anterior («Vence HOY») y al día siguiente queda vencida. `vencidaDesde` dice desde cuándo.
+- **Tarjetas vencidas de verdad** (`domain/tarjetas.js`): ahora se revisa también el estado de cuenta **anterior** (se leen los movimientos de los dos últimos cortes). Si no se pagó a tiempo, la tarjeta queda **vencida** aunque ya haya pasado el corte siguiente (antes mostraba la nueva fecha límite). Y en tarjetas cuya fecha límite cae el mismo día del corte siguiente (Tienda Sur: corte 3, paga el 3), ese día se pide el estado anterior («Vence HOY») y al día siguiente queda vencida. `vencidaDesde` dice desde cuándo.
 - **Calendario** (`domain/calendario.js`, `services/recordatorios.js`): «Que mi teléfono me avise» descarga `Finanzas_Reset_pagos.ics` (RFC 5545): un evento de todo el día que se repite por cada gasto fijo (RRULE con día 31 = último día del mes, quincena 15 y último, semana, año, cada N días), deuda (COUNT = pagos que faltan) y tarjeta (su fecha límite cada mes), con **dos alarmas**: 9 am del día anterior y 9 am del mismo día. UID fijo por cosa (para que, si se vuelve a importar, el calendario pueda reconocerlo como el mismo evento; depende de cada app), texto escapado y renglones de máximo 75 bytes.
 - Sin cambios en reglas ni en el modelo de datos.
 
@@ -86,7 +98,7 @@ Lo que la sección "Fase futura" dejó diseñado, ahora implementado (`domain/ta
 - **Comprar con tarjeta = gasto con la cuenta de la tarjeta.** El registro rápido pregunta «¿Con qué pagaste?» (Débito / efectivo · 💳 cada tarjeta). La caja baja en ese momento (ese dinero ya está gastado) y la tarjeta queda en negativo (lo que debes); el banco no se mueve. Gastos fijos cargados a la tarjeta (Netflix) funcionan igual.
 - **Pagar la tarjeta = transferencia (caja, banco) → (caja, tarjeta)** por cada caja que debe, proporcional a su deuda (al centavo, `repartirPago`). **No es gasto** (ya se contó al comprar). Todo el pago va en un solo `writeBatch` (`movimientosRepo.crearVarios`) y «Deshacer» lo anula completo (`anularVarios`).
 - **Pago para no generar intereses** = lo que debías al último corte − lo que pagaste después + las mensualidades a meses que vencen hasta el próximo corte. El saldo total sale de los agregados; solo se leen los movimientos de la tarjeta **posteriores al corte** (consulta `cuentaIds` + `fecha >` con el índice que ya existía). Sin conexión, se pide todo lo que debes (pedir de más nunca genera intereses). Estados: *por pagar* (fecha límite), *vencida*, *al corriente*, *sin deuda*.
-- **Compra a meses sin intereses = una deuda de la tarjeta** (`deudas` con `tarjetaId`, `meses` y `fechaCompra`): mensualidad = total ÷ meses redondeada hacia arriba (la última ajusta los centavos); la primera vence en la fecha límite del primer corte en o después de la compra. Así reutiliza todo lo de deudas: cada mensualidad aparece en **Mi mes** con ☐ ("Pantalla 1 de 12 · 💳 Liverpool"), entra al pronóstico, a lo comprometido y al Excel. La caja baja mes a mes, no todo el día de la compra. La mensualidad se paga desde el banco donde la caja tiene su dinero (o con «Pagar tarjeta», que la incluye primero). Se pueden registrar compras que ya traías (mensualidades ya pagadas) y **liquidar** lo que falta.
+- **Compra a meses sin intereses = una deuda de la tarjeta** (`deudas` con `tarjetaId`, `meses` y `fechaCompra`): mensualidad = total ÷ meses redondeada hacia arriba (la última ajusta los centavos); la primera vence en la fecha límite del primer corte en o después de la compra. Así reutiliza todo lo de deudas: cada mensualidad aparece en **Mi mes** con ☐ ("Pantalla 1 de 12 · 💳 Tienda Norte"), entra al pronóstico, a lo comprometido y al Excel. La caja baja mes a mes, no todo el día de la compra. La mensualidad se paga desde el banco donde la caja tiene su dinero (o con «Pagar tarjeta», que la incluye primero). Se pueden registrar compras que ya traías (mensualidades ya pagadas) y **liquidar** lo que falta.
 - **Deuda total** = deuda normal + lo que falta de compras a meses; **disponible** = límite − deuda total.
 - Mi mes muestra la sección **Tarjetas** (qué pagar y antes de qué día, botón Pagar) y la tarjeta de consejo avisa si una tarjeta venció o vence en 3 días o menos. «Revisar mis datos» avisa de tarjetas sin día de corte y compras a meses de tarjetas desactivadas, y explica cuando una caja gastó con tarjeta más de lo que tiene.
 
@@ -98,7 +110,7 @@ Lo que la sección "Fase futura" dejó diseñado, ahora implementado (`domain/ta
 - Una meta = para qué, cuánto necesitas, cuánto apartas y cada cuándo (mes / quincena / semana), de qué caja sale y **en qué caja se guarda** (se puede crear la caja ahí mismo, tipo *ahorro*, con su banco).
 - **Cambio respecto a E8:** el acumulado es el **saldo de la caja de ahorro** (no la suma de transferencias con `metaId`). Es más simple de entender ("lo que hay en esa caja es lo que llevas"), cuenta lo que ya tenías ahorrado y nunca se descuadra con Mis cajas. Por eso una caja guarda **una sola meta activa** (se valida).
 - Aportar = transferencia origen → caja de ahorro con `metaId` + `metaPeriodo`; los agregados la suman en `porVinculo["m:<id>__<periodo>"]`, así **Mi mes** muestra la sección **Ahorro** con ☐/☑ como los pagos fijos (no cuenta como gasto). Sacar dinero = transferencia de vuelta con `metaId` sin periodo.
-- Fecha estimada = última de las aportaciones que faltan (se saltan las ya hechas). *Prueba E8: $300,000 a $20,000/mes desde nov-2026 → 15 aportaciones → enero 2028.*
+- Fecha estimada = última de las aportaciones que faltan (se saltan las ya hechas). *Prueba E8: $450,000 a $30,000/mes desde nov-2026 → 15 aportaciones → enero 2028.*
 - **¿Te alcanza?** La aportación mensual se compara con lo que en promedio le sobra a la caja de origen en los últimos 3 meses completos (ingresos − gastos ± transferencias, sumando de vuelta lo ya aportado a metas y restando lo que piden otras metas de esa caja). Si no alcanza, dice en qué mes terminarías con lo que sí sobra.
 - Las aportaciones pendientes entran a lo comprometido y a la proyección por caja ("¿Cuánto puedo gastar?"), al Excel (hoja Metas) y a "Revisar mis datos" (meta con caja desactivada).
 
@@ -202,25 +214,23 @@ Formato: **problema → impacto → solución propuesta**. Ordenados por la prio
 - **Solución:** el modelo es de **dos dimensiones**: cada peso está en una *caja* (para qué es) **y** en una *cuenta* (dónde está físicamente). La regla se redefine como: **una transferencia no puede tener el mismo par (caja, cuenta) en origen y destino**. Se puede cambiar de caja, de cuenta o de ambas. Una cuenta tiene una `cajaPredeterminada` *opcional* (para prellenar formularios); la alerta "cuenta sin caja" pasa a ser "cuenta sin caja predeterminada" (informativa).
 
 ### A4. Presupuesto real deficitario: prohibido y a la vez dato inicial (contradicción)
-- **Problema:** la sección 37 prohíbe un presupuesto real deficitario, pero los datos iniciales (secciones 21 y 41) son exactamente un presupuesto con déficit de $521 que la app debe mostrar.
+- **Problema:** la sección 37 prohíbe un presupuesto real deficitario, pero los datos iniciales (secciones 21 y 41) son exactamente un presupuesto con déficit que la app debe mostrar.
 - **Impacto:** o no se pueden cargar los datos iniciales, o se viola la regla de integridad.
-- **Solución propuesta:** el presupuesto real puede guardarse en estado **`deficitario`** (🔴 en Dashboard), pero **no se marca como `sostenible` (activo para proyecciones y "disponible real") hasta que el déficit esté cubierto** con una línea explícita de *cobertura* (p. ej. "Transferencia desde Reset Alarmas $521/sem") o se reduzcan gastos. Los datos iniciales se cargan así: presupuesto real deficitario + alerta. **❓ DECISIÓN 1.**
+- **Solución propuesta:** el presupuesto real puede guardarse en estado **`deficitario`** (🔴 en Dashboard), pero **no se marca como `sostenible` (activo para proyecciones y "disponible real") hasta que el déficit esté cubierto** con una línea explícita de *cobertura* (p. ej. "Transferencia desde otra caja, $402/sem") o se reduzcan gastos. Los datos iniciales se cargan así: presupuesto real deficitario + alerta. **❓ DECISIÓN 1.**
 
 ### A5. Meta sin caja vs. caja del ahorro desconocida (contradicción)
-- **Problema:** la sección 20/37 prohíbe metas sin caja de origen; la sección 42 dice que la caja del ahorro de $20,000/mes aún no está definida.
-- **Solución:** la meta "Remodelación" se crea en estado **`borrador`**: visible, con objetivo y aportación, pero **no participa en proyecciones ni compromete dinero** hasta que se le asigne caja de origen. No se puede pasar a `activa` sin caja (la regla se mantiene).
+- **Problema:** la sección 20/37 prohíbe metas sin caja de origen; la sección 42 dice que la caja del ahorro aún no está definida.
+- **Solución:** la meta "Enganche de casa" se crea en estado **`borrador`**: visible, con objetivo y aportación, pero **no participa en proyecciones ni compromete dinero** hasta que se le asigne caja de origen. No se puede pasar a `activa` sin caja (la regla se mantiene).
 
-### A6. Riesgo financiero: la meta de $20,000/mes parece inalcanzable con los datos actuales
-- Ingresos declarados: 18,044 + 15,155 + ~3,490 ≈ **$36,689/mes**.
-- Comprometidos conocidos: sueldo personal ≈ $15,167/mes, trabajadora hasta $8,000, destinos IMSS ≈ $3,490 → quedan **≈ $10,032/mes antes de** pagar préstamo Dra. Marcela, deuda esposa y electrodomésticos (montos aún no proporcionados). Code-Reset no cuenta (capital de crecimiento).
-- **Impacto:** a $20,000/mes, la meta de $300,000 se cumple en 15 aportaciones (enero 2028 si inicia en noviembre 2026); con el flujo libre real (≤ $10,000) serían ≥ 30 meses. La app debe marcarla como **meta inviable** (sección 36), no esconderlo.
-- **Solución:** el módulo de inteligencia compara la aportación con el flujo libre proyectado de la caja de origen y la marca 🟠 si no alcanza. Faltan los montos de las 3 deudas para cerrar el cálculo.
+### A6. Riesgo financiero: una meta mayor que el dinero que sobra
+- **Problema:** con los ingresos y compromisos capturados, la aportación mensual de la meta puede ser mayor que el flujo libre de su caja de origen. *(Ejemplo ficticio: meta de $450,000 a $30,000/mes = 15 aportaciones; si a la caja le sobran $12,000/mes serían 38.)*
+- **Solución:** el módulo de inteligencia compara la aportación con el flujo libre proyectado de la caja de origen y la marca como **meta inviable** (sección 36), sin esconderla.
 
-### A7. Riesgo financiero: HD Crédit queda en déficit leve
-- $3,500/semana × 52 / 12 = **$15,166.67/mes** de sueldo vs. **$15,155/mes** de ingreso HD Crédit → **−$11.67/mes**. Pequeño, pero es exactamente lo que la app debe detectar. Se reportará como alerta de "caja con flujo negativo".
+### A7. Riesgo financiero: caja con déficit leve
+- Un sueldo semanal parece cubierto por el ingreso mensual de una caja hasta que se convierte bien (×52/12). *(Ejemplo ficticio: $3,000/semana = $13,000/mes contra $12,990/mes de ingreso → −$10/mes.)* La app lo reporta como alerta de "caja con flujo negativo".
 
 ### A8. Semanas vs. meses
-- **Problema:** hay datos semanales ($3,500), quincenales (cobranza HD) y mensuales. Un mes no son 4 semanas.
+- **Problema:** hay datos semanales, quincenales y mensuales. Un mes no son 4 semanas.
 - **Solución:** conversión única en `domain/periodos.js`: semanal → mensual = ×52/12; quincenal → mensual = ×2 (quincenas fijas: día 15 y último día). Redondeo **al centavo, mitad hacia arriba**, solo al final del cálculo.
 
 ### A9. Proyección: faltan "ingresos esperados" y "transferencias programadas"
@@ -228,10 +238,10 @@ Formato: **problema → impacto → solución propuesta**. Ordenados por la prio
 - **Solución:** nueva colección `recurrentes` (ingresos esperados y transferencias programadas, con frecuencia). Esto además resuelve el pendiente 42.1 ("ruta definitiva del sueldo"): la ruta es un `recurrente` editable, no código.
 
 ### A10. Doble conteo en proyecciones
-- **Problema:** la fórmula "− gastos − obligaciones − deudas − metas" cuenta dos veces si, por ejemplo, el pago a la Dra. Marcela existe como obligación **y** como deuda, o si "casa" está en el presupuesto **y** como obligación.
+- **Problema:** la fórmula "− gastos − obligaciones − deudas − metas" cuenta dos veces si, por ejemplo, el pago de un préstamo existe como obligación **y** como deuda, o si "casa" está en el presupuesto **y** como obligación.
 - **Solución (regla):** cada salida futura viene de **una sola fuente**:
   - Deudas → generan su propio calendario de pagos. Una obligación no puede apuntar a una deuda.
-  - Obligaciones → compromisos fijos no-deuda (trabajadora, colegiatura, celular, cuota casa IMSS).
+  - Obligaciones → compromisos fijos no-deuda (renta, celular, internet, luz).
   - Presupuesto → gasto discrecional por sobre (casa semanal, salidas, comida).
   - Metas → aportaciones (transferencias a ahorro).
   La validación impide crear una obligación con la misma categoría+caja+monto que una línea de presupuesto activa (advierte).
@@ -276,7 +286,7 @@ Formato: **problema → impacto → solución propuesta**. Ordenados por la prio
 ### A19. Otros puntos menores
 - **Préstamos recibidos** (si alguien te presta): no son ingreso. Se registran como `ingreso` con categoría marcada `esFinanciamiento` → se excluyen del ingreso en reportes y crean/aumentan una deuda.
 - **Deudas sin interés:** la especificación no menciona tasas. El modelo deja `tasaAnual` opcional (0 por defecto).
-- **Obligación variable (trabajadora $3,200–$8,000):** para "comprometido" se usa `monto` (=$8,000, el presupuesto) — criterio conservador.
+- **Obligación variable (monto entre un mínimo y un máximo):** para "comprometido" se usa `monto` (el presupuesto) — criterio conservador.
 - **Usuario único:** se asume un solo usuario. `users/{uid}` permite multiusuario después. **❓ DECISIÓN 6.**
 - **Siembra de datos iniciales:** IDs fijos (`reset-alarmas`, `hd-credit`, …) para que ejecutar el asistente dos veces no duplique nada.
 - **API key pública en GitHub Pages:** es normal en Firebase; la seguridad está en las reglas. Se restringe la API key al dominio de GitHub Pages y se configuran dominios autorizados en Auth.
@@ -484,7 +494,7 @@ users/{uid}                                  perfil + config
   │    estado: 'sostenible' | 'deficitario'   (calculado al guardar, validado en reglas)
   │
   └─ escenarios/{id}
-       nombre ('Reducir salidas', 'Trabajadora $8,000'…), basadoEn: 'actual',
+       nombre ('Reducir salidas', 'Bajar gastos fijos'…), basadoEn: 'actual',
        cambios: [{ entidad, id, campo, valor }]   // nunca toca datos reales
 ```
 
@@ -555,9 +565,9 @@ Solo movimientos `activos`. Calculado como suma de `agregados/*`. Verificable re
 
 **E7. Deudas.** saldo actual = saldo inicial − Σ pagos (movimientos `gasto` con `deudaId`). pagos restantes = ⌈saldo actual / pago por periodo⌉. % pagado = pagado / inicial. Fecha estimada = fecha del último pago según la frecuencia. *Prueba: $30,000 / $6,000 → 5 pagos.*
 
-**E8. Metas.** acumulado = Σ transferencias con `metaId` (− retiros). faltante = objetivo − acumulado. aportaciones restantes = ⌈faltante / aportación⌉. *Prueba: $300,000 a $20,000/mes → 15 aportaciones; iniciando 2026-11 → enero 2028.* **Inviable** si la aportación > flujo libre proyectado de la caja origen.
+**E8. Metas.** acumulado = Σ transferencias con `metaId` (− retiros). faltante = objetivo − acumulado. aportaciones restantes = ⌈faltante / aportación⌉. *Prueba: $450,000 a $30,000/mes → 15 aportaciones; iniciando 2026-11 → enero 2028.* **Inviable** si la aportación > flujo libre proyectado de la caja origen.
 
-**E9. Presupuesto.** resultado = ingreso − Σ líneas + Σ coberturas. `< 0` → `deficitario` 🔴. *Prueba: 3,500 − (2,500 + 831 + 690) = −521.*
+**E9. Presupuesto.** resultado = ingreso − Σ líneas + Σ coberturas. `< 0` → `deficitario` 🔴. *Prueba: 3,000 − (2,000 + 805 + 597) = −402.*
 
 **E10. Proyección.** Simulación día por día por caja: saldo inicial + recurrentes de ingreso ± transferencias programadas − obligaciones − pagos de deuda − aportaciones a metas − presupuesto prorrateado. Horizontes 7/30/90 días y 12 meses (este último agregado por mes). Detecta el **primer día en que una caja queda negativa**.
 
@@ -572,7 +582,7 @@ movimiento sin caja ✗ · transferencia sin origen o sin destino ✗ · transfe
 
 ## F. Sistema de navegación
 
-Router por hash (convención Code-Reset), con parámetros: `#/movimientos?caja=hd-credit&p=2`, `#/deudas/marcela`.
+Router por hash (convención Code-Reset), con parámetros: `#/movimientos?caja=hd-credit&p=2`, `#/deudas/prestamo`.
 
 **Móvil (< 768 px):** barra inferior fija, respetando `safe-area-inset-bottom`:
 
@@ -700,10 +710,10 @@ Cada fase termina con sus pruebas en verde, revisión de Angel, `CACHE_VERSION` 
 13. `docs/PUBLICACION.md`.
 
 ### Fase 2 — Plan y flujo
-Obligaciones (calendario, estados, pagar desde la ocurrencia) · Deudas · Recurrentes (ingresos esperados, ruta del sueldo) · Presupuesto real con déficit/cobertura · Comprometido y **Disponible real** en Dashboard · Próximos pagos (7 días) · Alertas · Flujo proyectado 7/30/90 días y 12 meses. Pruebas: déficit −521, deuda 5 pagos, comprometido/disponible (20,000 − 8,000 = 12,000).
+Obligaciones (calendario, estados, pagar desde la ocurrencia) · Deudas · Recurrentes (ingresos esperados, ruta del sueldo) · Presupuesto real con déficit/cobertura · Comprometido y **Disponible real** en Dashboard · Próximos pagos (7 días) · Alertas · Flujo proyectado 7/30/90 días y 12 meses. Pruebas: déficit −402, deuda 5 pagos, comprometido/disponible (20,000 − 8,000 = 12,000).
 
 ### Fase 3 — Metas, análisis y exportación
-Metas (con viabilidad) · Escenarios · Reportes con filtros · Excel (botón en Reportes y acción rápida en Dashboard) · CSV · PDF · Backup/Importación · Verificar saldos. Pruebas: meta 300,000 / 20,000 = 15 aportaciones con fecha, Excel (hojas, totales, formatos, fechas, montos, descarga en Android/iOS/desktop), restaurar backup en una cuenta vacía y comparar saldos.
+Metas (con viabilidad) · Escenarios · Reportes con filtros · Excel (botón en Reportes y acción rápida en Dashboard) · CSV · PDF · Backup/Importación · Verificar saldos. Pruebas: meta 450,000 / 30,000 = 15 aportaciones con fecha, Excel (hojas, totales, formatos, fechas, montos, descarga en Android/iOS/desktop), restaurar backup en una cuenta vacía y comparar saldos.
 
 ### Fase futura
 Tarjetas de crédito con meses sin intereses (**hecho en v1.9.0**, ver arriba) · recordatorios en el calendario · compartir con otra persona · notificaciones push.
@@ -720,5 +730,5 @@ Tarjetas de crédito con meses sin intereses (**hecho en v1.9.0**, ver arriba) �
 | 4 | Horizonte de "comprometido" (E4) | 30 días, configurable |
 | 5 | Gráfica en Excel (A15) | Barras de datos (formato condicional); sin gráfica nativa |
 | 6 | Usuarios (A19) | Un solo usuario (Angel) |
-| 7 | Datos faltantes | Montos y calendario de: préstamo Dra. Marcela, deuda esposa, electrodomésticos; montos de colegiatura, celular, cuota de casa; saldos actuales de cada cuenta |
+| 7 | Datos faltantes | Montos y calendario de deudas y gastos fijos, y saldos actuales de cada cuenta (se capturan en la app, no aquí: el repositorio es público) |
 | 8 | Firebase | ¿Proyecto nuevo "finanzas-reset" o uno existente? |

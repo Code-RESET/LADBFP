@@ -33,7 +33,7 @@ export function otrasCajasDe(tarjeta, s = getState(), cajaId = cajaDeTarjeta(tar
   return r.vacio ? null : r;
 }
 
-/** "EFECTIVO debe $1,462.08 · 1 compra a meses · 2 gastos fijos" */
+/** "EFECTIVO debe $1,420.50 · 1 compra a meses · 2 gastos fijos" */
 export function textoOtrasCajas(r) {
   return [
     ...r.saldos.map((d) => (d.saldo < 0 ? `${nombre(d.cajaId)} debe ${formatMonto(-d.saldo)}` : `${nombre(d.cajaId)} tiene ${formatMonto(d.saldo)} a favor`)),

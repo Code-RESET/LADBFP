@@ -69,7 +69,7 @@ function formulario(c) {
         ${bancos.map((x) => html`<label class="chip"><input type="radio" name="banco" value="${x.id}" ${x.id === c.cuentaPredeterminadaId ? "checked" : ""} /><span>${x.nombre}</span></label>`)}
         <label class="chip"><input type="radio" name="banco" value="__nuevo" ${bancos.length ? "" : "checked"} /><span>＋ Otro</span></label>
       </div>
-      <input class="solo-banco-nuevo" name="nuevoBanco" maxlength="40" placeholder="Nombre del banco o lugar (ej. BanCoppel, Efectivo)" aria-label="Nombre del banco nuevo" />
+      <input class="solo-banco-nuevo" name="nuevoBanco" maxlength="40" placeholder="Nombre del banco o lugar (ej. Banco Uno, Efectivo)" aria-label="Nombre del banco nuevo" />
       <span class="campo__error" data-error="banco"></span>
     </div>
 
