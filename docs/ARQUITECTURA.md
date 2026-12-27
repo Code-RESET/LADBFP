@@ -14,6 +14,17 @@ Fecha: 2026-10-01 · Repo: `Code-RESET/LADBFP` (parte del boilerplate Code-Reset
 
 ---
 
+## Tercera revisión (v2.1.2)
+
+Cada error se reprodujo con una prueba que falla en la v2.1.1 (`tests/regresiones2.test.js` y los pasos nuevos de `tests/e2e/revision.e2e.mjs`). Sin cambios en `firestore.rules`.
+- **Lo que suma se ve** (`domain/mes.js → sinRenglon`): Mi mes y el Excel escondían todo pago vinculado, suponiendo que tenía renglón fijo. Si el gasto se eliminó, se desactivó o tocaba en otro mes, el pago sumaba en el total y no salía en la lista. Pagar de más un recibo también cuadra: el renglón vale lo pagado.
+- **Cambiar el día de algo ya pagado** (`periodos.js → claveOcurrencia`, `compromisos.js → pagosPorOcurrencia`): lo pagado se busca por periodo (mes, semana, quincena, año) y no por fecha exacta. Antes el mes volvía a salir pendiente y el gasto contaba dos veces. Los datos guardados no cambian. «Cada N días» sigue usando la fecha exacta.
+- **Subir el monto** (`conMontoAnterior`, `montoDeOcurrencia`): los meses anteriores pagados completos con el monto de antes siguen pagados. El monto anterior se guarda en `regla.antes: [{ hasta, montoCentavos }]`, dentro de `regla` porque las reglas ya lo aceptan ahí. El mes en curso sí pide la diferencia. Las subidas hechas antes de esta versión no tienen ese dato.
+- **Días de la tarjeta** (`tarjetas.js → reglaConNuevosDias`): al corregirlos, sus compras a meses se mueven (seguían venciendo el día viejo). Con mensualidades ya pagadas, cada una se queda en su mes y solo cambia el día.
+- **Revisar mis datos**: compara también categorías, deudas, pagos vinculados y entradas/salidas (decía «cuadran» con una deuda mal). «Reparar» vuelve a leer los movimientos en ese momento: antes perdía lo registrado con la hoja abierta.
+- **Restaurar** (`respaldo.js → configAlRestaurar`): un respaldo de «solo cuentas» ya no activa ese modo en una app con bancos sin convertir.
+- **Límite conocido**: si dos teléfonos editan el mismo movimiento a la vez, los totales pueden desajustarse (sin conexión no hay transacciones). «Revisar mis datos» ahora lo detecta completo y lo repara.
+
 ## Segunda revisión (v2.1.1)
 
 - **`js/arranque.js`**: solo un `<script>` que no baja cuenta como «no se pudo abrir la app». En la v2.1.0 también lo disparaba una imagen, y salía un aviso falso mientras la app abría.

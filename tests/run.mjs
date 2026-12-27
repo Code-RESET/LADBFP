@@ -24,6 +24,7 @@ import "./porPagar.test.js";
 import "./juntar.test.js";
 import "./convertir.test.js";
 import "./regresiones.test.js";
+import "./regresiones2.test.js";
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), "..");
 

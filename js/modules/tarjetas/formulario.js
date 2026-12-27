@@ -14,7 +14,7 @@ import { hoy, formatFecha, nombreMes } from "../../core/dates.js";
 import { mensajeDeError } from "../../core/errors.js";
 import { getState, cajaPorId, cuentaPorId, cajasActivas, tarjetasActivas, categoriasActivas, bancosActivos, modoCuentas } from "../../core/state.js";
 import {
-  validarTarjeta, validarMsi, deudaDeMsi, planMsi, ajusteDeudaInicial, etiquetaMsi, fechaConDia, sumarMeses, MESES_MSI, cajaDeTarjeta,
+  reglaConNuevosDias, validarTarjeta, validarMsi, deudaDeMsi, planMsi, ajusteDeudaInicial, etiquetaMsi, fechaConDia, sumarMeses, MESES_MSI, cajaDeTarjeta,
 } from "../../domain/tarjetas.js";
 import { pagadoDeuda, resumenDeuda } from "../../domain/compromisos.js";
 import { categoriaSugerida } from "../../domain/mes.js";
@@ -145,6 +145,13 @@ export function abrirTarjeta(tarjeta = {}) {
       cajaPredeterminadaId: soloCuentas ? tarjeta.id || null : datos.cajaId,
       ...(editando ? {} : { activa: true, orden: s.cuentas.length }),
     }, { onError });
+    // Si corriges los días de la tarjeta, sus compras a meses se mueven con ella (seguían venciendo el día viejo).
+    if (editando && (tarjeta.credito?.diaCorte !== datos.diaCorte || tarjeta.credito?.diaLimite !== datos.diaLimite)) {
+      for (const d of s.deudas.filter((x) => x.tarjetaId === id && x.meses && x.regla?.frecuencia === "mensual" && !resumenDeuda(x, s.agregados, hoy()).liquidada)) {
+        const regla = reglaConNuevosDias(d, credito, pagadoDeuda(s.agregados, d.id) > 0);
+        if (regla.diaMes !== Number(d.regla.diaMes) || regla.desde !== d.regla.desde) deudasRepo.guardar(uid(), { ...d, regla }, { anterior: d, onError });
+      }
+    }
     if (soloCuentas) {
       // La tarjeta es su propia caja (mismo id): ahí queda lo que debes.
       if (!editando) cuentasRepo.guardar(uid(), { id, cajaPredeterminadaId: id }, { onError });

@@ -96,6 +96,18 @@ export function planImportacion(r, existentes = {}) {
   return { porColeccion, movimientos, totalNuevos };
 }
 
+/**
+ * Configuración al restaurar: solo lo que la cuenta no tenga ya. El modo «solo cuentas» del respaldo se
+ * aplica únicamente si cada cuenta activa ya tiene su propia caja (mismo id); si la cuenta tenía bancos sin
+ * convertir, activarlo los dejaba a medias y «Simplificar mi app» ya no aparecía para terminar.
+ */
+export function configAlRestaurar(config, actual, { cajas = [], cuentas = [] }) {
+  const out = { ...config, ...actual };
+  const ids = new Set(cajas.map((c) => c.id));
+  if (!actual?.modo && config?.modo === "cuentas" && cuentas.some((c) => c.activa !== false && !ids.has(c.id))) delete out.modo;
+  return out;
+}
+
 /** Datos de un documento de catálogo/plan para volver a guardarlo (sin id ni marcas de tiempo). */
 export function documentoParaGuardar(x) {
   const { id, createdAt, updatedAt, schemaVersion, ...resto } = x;

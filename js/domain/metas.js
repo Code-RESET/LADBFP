@@ -18,7 +18,7 @@ import { esMontoValido } from "../core/money.js";
 import { mesSiguiente, sumarDias } from "../core/dates.js";
 import { textoRequerido, resultado } from "../core/validation.js";
 import { ocurrencias, proximas, erroresRegla, equivalenteMensual } from "./periodos.js";
-import { claveVinculo, pagadoVinculo } from "./compromisos.js";
+import { pagosPorOcurrencia, montoDeOcurrencia } from "./compromisos.js";
 import { saldosPor } from "./saldos.js";
 
 const rangoMes = (mes) => ({ inicio: `${mes}-01`, fin: sumarDias(`${mesSiguiente(mes)}-01`, -1) });
@@ -42,9 +42,6 @@ export function validarMeta(m, otras = []) {
   return resultado(errores);
 }
 
-/** Lo aportado a una ocurrencia (periodo) de la meta. */
-export const aportadoEn = (agregados, meta, periodo) => pagadoVinculo(agregados, claveVinculo("meta", meta.id, periodo));
-
 /**
  * { acumulado, faltante, pct, cumplida, restantes, proxima, fechaEstimada }
  * Las fechas que faltan saltan las ocurrencias ya aportadas.
@@ -56,8 +53,9 @@ export function resumenMeta({ meta, agregados, hoy }) {
   const cumplida = faltante === 0;
   const restantes = cumplida ? 0 : Math.ceil(faltante / meta.aportacionCentavos);
   const inicio = meta.regla?.desde > hoy ? meta.regla.desde : hoy;
+  const aportado = pagosPorOcurrencia(agregados, "meta", meta);
   const fechas = restantes
-    ? proximas(meta.regla, inicio, restantes + 60).filter((f) => aportadoEn(agregados, meta, f) < meta.aportacionCentavos).slice(0, restantes)
+    ? proximas(meta.regla, inicio, restantes + 60).filter((f) => aportado(f) < meta.aportacionCentavos).slice(0, restantes)
     : [];
   return {
     acumulado, faltante, pct, cumplida, restantes,
@@ -122,12 +120,14 @@ export function aportacionesDelMes({ mes, metas = [], agregados, hoy }) {
   const out = [];
   for (const meta of metas.filter((x) => x.activa !== false)) {
     const { cumplida } = resumenMeta({ meta, agregados, hoy });
+    const aportado = pagosPorOcurrencia(agregados, "meta", meta);
     for (const f of ocurrencias(meta.regla, inicio, fin)) {
-      const pagado = aportadoEn(agregados, meta, f);
+      const pagado = aportado(f);
       if (cumplida && !pagado) continue;
-      const pendiente = Math.max(0, meta.aportacionCentavos - pagado);
+      const monto = montoDeOcurrencia(meta.regla, f, meta.aportacionCentavos, pagado);
+      const pendiente = Math.max(0, monto - pagado);
       out.push({ clase: "meta", ref: meta, nombre: meta.nombre, cajaId: meta.cajaOrigenId, cajaDestinoId: meta.cajaAhorroId,
-        fecha: f, dia: Number(f.slice(8)), monto: meta.aportacionCentavos, pagado, pendiente,
+        fecha: f, dia: Number(f.slice(8)), monto, pagado, pendiente,
         estado: pendiente === 0 ? "Aportado" : "Pendiente", periodo: f });
     }
   }
@@ -145,9 +145,10 @@ export function eventosMetas({ metas = [], agregados, hoy, hasta }) {
     const r = resumenMeta({ meta, agregados, hoy });
     if (r.cumplida) continue;
     let restantes = r.restantes;
+    const aportado = pagosPorOcurrencia(agregados, "meta", meta);
     for (const f of ocurrencias(meta.regla, hoy, hasta)) {
       if (restantes <= 0) break;
-      const pendiente = meta.aportacionCentavos - aportadoEn(agregados, meta, f);
+      const pendiente = meta.aportacionCentavos - aportado(f);
       if (pendiente <= 0) continue;
       restantes--;
       out.push({ fecha: f, clase: "transferencia", meta: true, ref: meta, nombre: `Ahorro: ${meta.nombre}`,

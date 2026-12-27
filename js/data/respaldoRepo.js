@@ -14,7 +14,7 @@
 
 import { db, col, doc, docRef, getDocFromServer, getDocsFromServer, writeBatch, serverTimestamp, conMarcas } from "./firestore.js";
 import { movimientosRepo } from "./movimientosRepo.js";
-import { COLECCIONES, documentoParaGuardar, movimientoParaCrear } from "../domain/respaldo.js";
+import { COLECCIONES, documentoParaGuardar, movimientoParaCrear, configAlRestaurar } from "../domain/respaldo.js";
 import { agregadosDesdeMovimientos } from "../domain/movimientos.js";
 
 const LOTE = 400;
@@ -133,8 +133,10 @@ export const respaldoRepo = {
     if (config && Object.keys(config).length) {
       const perfil = await getDocFromServer(doc(db, "users", uid));
       const actual = (perfil.exists() && perfil.data().config) || {};
+      const lista = async (c) => (await getDocsFromServer(col(uid, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
+      const final = configAlRestaurar(config, actual, { cajas: await lista("cajas"), cuentas: await lista("cuentas") });
       const b = writeBatch(db);
-      b.set(doc(db, "users", uid), { config: { ...config, ...actual }, updatedAt: serverTimestamp() }, { merge: true });
+      b.set(doc(db, "users", uid), { config: final, updatedAt: serverTimestamp() }, { merge: true });
       await b.commit().catch((err) => { console.error("No se pudo restaurar la configuración:", err); configOmitida = 1; });
     }
 

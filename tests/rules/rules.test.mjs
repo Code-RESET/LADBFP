@@ -154,6 +154,7 @@ const presupuesto = { nombre: "Sueldo semanal", periodo: "semanal", cajaId: "sue
   lineas: [{ categoriaId: "ga-casa", montoCentavos: 200000 }], coberturas: [], activa: true };
 
 await prueba("obligación válida", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/o1")), obligacion)));
+await prueba("obligación con el monto de antes dentro de la regla (v2.1.2)", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/oa")), { ...obligacion, regla: { ...obligacion.regla, antes: [{ hasta: "2026-11-30", montoCentavos: 10000 }] } })));
 await prueba("rechaza: obligación sin caja", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/o2")), (({ cajaId, ...r }) => r)(obligacion))));
 await prueba("rechaza: obligación con frecuencia inválida", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/o3")), { ...obligacion, regla: { frecuencia: "diaria", desde: "2026-10-01" } })));
 await prueba("deuda válida", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "deudas/d1")), deudaOk)));

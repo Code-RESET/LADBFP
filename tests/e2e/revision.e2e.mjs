@@ -468,6 +468,127 @@ await paso("restaurar: si Firebase rechaza la configuración, se cuenta como omi
   esperar(r.omitidos === 1, JSON.stringify(r).slice(0, 200));
 });
 
+// ---------- v2.1.2: cada paso falla con el código de la v2.1.1 ----------
+const enApp = (fn, arg) => page.evaluate(fn, arg);
+const MES_PASADO = sumarDias(PRIMERO, -1).slice(0, 7);
+const aguaFija = (extra = {}) => ({ id: "agua", nombre: "Agua", montoCentavos: 10000, variable: false, categoriaId: "ga-servicios", cajaId: "hd-credit", cuentaId: "bbva-hd", activa: true,
+  regla: { frecuencia: "mensual", diaMes: 3, desde: `${MES_PASADO}-01` }, ...extra });
+const guardarFijo = (o) => enApp(async (x) => {
+  const { obligacionesRepo } = await import("/js/data/planRepo.js");
+  const { getState } = await import("/js/core/state.js");
+  obligacionesRepo.guardar(getState().user.uid, x);
+}, o);
+const renglonAgua = '#seccion-gastos li:has([data-abrir]:has-text("Agua"))';
+
+await paso("subir el monto de un gasto fijo no deja «vencido» el mes pasado, que ya se pagó", async () => {
+  await guardarFijo(aguaFija());
+  await crear([gasto("Agua", 10000, { fecha: `${MES_PASADO}-03`, obligacionId: "agua", obligacionPeriodo: `${MES_PASADO}-03` }),
+    gasto("Agua", 10000, { obligacionId: "agua", obligacionPeriodo: `${HOY.slice(0, 7)}-03` })]);
+  await ir(`dashboard?mes=${MES_PASADO}`);
+  await page.click(`${renglonAgua} [data-abrir]`);
+  await page.waitForSelector(".capa--visible");
+  await page.waitForTimeout(300);
+  await page.fill('.capa input[name="monto"]', "120");
+  await page.click('.capa button[type="submit"]');
+  await sinHojas();
+  await page.waitForTimeout(800); // si las reglas lo rechazaran, aquí ya se habría revertido
+  const monto = await enApp(async () => (await import("/js/core/state.js")).getState().obligaciones.find((o) => o.id === "agua").montoCentavos);
+  esperar(monto === 12000, `el cambio no se guardó: ${monto}`);
+  const texto = await page.locator(renglonAgua).innerText();
+  esperar(!/vencido|faltan/i.test(texto), texto.replace(/\s+/g, " "));
+});
+
+await paso("cambiar el día de un gasto fijo ya pagado: sigue ☑, y se puede desmarcar", async () => {
+  await guardarFijo(aguaFija());
+  await ir("dashboard");
+  await page.waitForSelector(`${renglonAgua} [aria-checked="true"]`);
+  await page.click(`${renglonAgua} [data-abrir]`);
+  await page.waitForSelector(".capa--visible");
+  await page.waitForTimeout(300);
+  await page.fill('.capa input[name="dia"]', "9");
+  await page.click('.capa button[type="submit"]');
+  await sinHojas();
+  await page.waitForFunction((s) => document.querySelector(`${s} .dia`)?.textContent.trim() === "9", '#seccion-gastos li:has([aria-label^="Agua"])');
+  esperar(await page.locator(renglonAgua).count() === 1, `${await page.locator(renglonAgua).count()} renglones`);
+  esperar(await page.locator(`${renglonAgua} [aria-checked="true"]`).count() === 1, "volvió a salir pendiente");
+  await page.click(`${renglonAgua} [data-marcar]`);
+  await page.click('.capa--dialog button[type="submit"]');
+  await sinHojas();
+  await page.waitForSelector(`${renglonAgua} [aria-checked="false"]`, { timeout: 4000 });
+});
+
+await paso("eliminar un gasto fijo que ya se pagó: el pago sigue en la lista de Mi mes (sigue sumando en el total)", async () => {
+  await crear([gasto("Agua", 10000, { obligacionId: "agua", obligacionPeriodo: `${HOY.slice(0, 7)}-09` })]);
+  await page.waitForSelector(`${renglonAgua} [aria-checked="true"]`);
+  await enApp(async () => {
+    const { obligacionesRepo } = await import("/js/data/planRepo.js");
+    obligacionesRepo.eliminar((await import("/js/core/state.js")).getState().user.uid, "agua");
+  });
+  await page.waitForFunction(() => !document.querySelector('[data-marcar][aria-label^="Agua"]'));
+  await page.waitForSelector(renglonAgua, { timeout: 4000 }).catch(() => { throw new Error("el pago desapareció de la lista"); });
+  esperar(await page.locator(renglonAgua).count() === 1, "salió más de una vez");
+});
+
+await paso("corregir los días de una tarjeta mueve sus compras a meses", async () => {
+  const nuevoDia = CREDITO.diaLimite === 11 ? 12 : 11;
+  await ir("tarjetas");
+  await page.click('[data-editar="tdc"]');
+  await page.waitForSelector(".capa--visible");
+  await page.waitForTimeout(300);
+  await page.fill('.capa input[name="diaLimite"]', String(nuevoDia));
+  await page.click('.capa button[type="submit"]');
+  await page.waitForTimeout(500);
+  if (await page.locator(".capa--dialog").count()) await page.click(".capa--dialog [data-cancelar]"); // «¿pasar todo a la caja?»
+  await sinHojas();
+  const d = await enApp(async () => (await import("/js/core/state.js")).getState().deudas.find((x) => x.id === "msi10").regla.diaMes);
+  esperar(d === nuevoDia, `la mensualidad sigue venciendo el ${d}`);
+});
+
+await paso("Revisar mis datos → Reparar: no pierde lo que se registró mientras la hoja estaba abierta", async () => {
+  await enApp(async (mes) => {
+    // Un total desajustado, como lo deja una edición a la vez en dos teléfonos.
+    const { db, docRef, writeBatch, increment } = await import("/js/data/firestore.js");
+    const uid = (await import("/js/core/state.js")).getState().user.uid;
+    const b = writeBatch(db);
+    b.set(docRef(uid, "agregados", mes), { mes, porCaja: { "hd-credit": { ing: increment(777) } }, porCuenta: { "bbva-hd": { ing: increment(777) } } }, { merge: true });
+    await b.commit();
+    const { revisarDatos } = await import("/js/modules/configuracion/verificar.js");
+    revisarDatos(uid);
+  }, HOY.slice(0, 7));
+  await page.waitForSelector("[data-reparar]");
+  await crear([gasto("Registrado con la hoja abierta", 33300)]);
+  await page.waitForTimeout(500);
+  await page.click("[data-reparar]");
+  await page.click('.capa--dialog button[type="submit"]');
+  await page.waitForSelector(".toast:has-text('Saldos reparados')");
+  await sinHojas();
+  await page.waitForTimeout(500);
+  const difs = await enApp(async () => {
+    const { getState } = await import("/js/core/state.js");
+    const { movimientosRepo } = await import("/js/data/movimientosRepo.js");
+    const { agregadosDesdeMovimientos } = await import("/js/domain/movimientos.js");
+    const { saldosPor } = await import("/js/domain/saldos.js");
+    const movs = []; await movimientosRepo.recorrerTodos(getState().user.uid, (l) => movs.push(...l));
+    return saldosPor(getState().agregadosCrudos, "porCuenta")["bbva-hd"] - saldosPor(agregadosDesdeMovimientos(movs), "porCuenta")["bbva-hd"];
+  });
+  esperar(difs === 0, `el banco quedó mal por ${difs / 100}`);
+});
+
+await paso("restaurar un respaldo de «solo cuentas» en una app con cajas no la deja a medias", async () => {
+  const modo = await enApp(async () => {
+    const { respaldoRepo } = await import("/js/data/respaldoRepo.js");
+    const { planImportacion } = await import("/js/domain/respaldo.js");
+    const { getState } = await import("/js/core/state.js");
+    const { db, doc, writeBatch, deleteField } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js").then(async (f) => ({ ...f, db: (await import("/js/firebase-config.js")).db }));
+    const uid = getState().user.uid;
+    const b = writeBatch(db); b.set(doc(db, "users", uid), { config: { modo: deleteField() } }, { merge: true }); await b.commit();
+    await respaldoRepo.importar(uid, planImportacion({ data: {} }, {}), { config: { modo: "cuentas" } });
+    await new Promise((ok) => setTimeout(ok, 500));
+    return getState().perfil.config.modo || "cajas";
+  });
+  esperar(modo === "cajas", "cambió de modo sin convertir las cajas");
+});
+
 await paso("respaldo con el servidor caído: avisa, no entrega un archivo con lo que haya en la memoria del teléfono", async () => {
   await ctx.route(/:8080\//, (r) => r.abort());
   const r = await page.evaluate(async () => {

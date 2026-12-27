@@ -14,16 +14,53 @@
 // ============================================================
 
 import { esMontoValido } from "../core/money.js";
-import { sumarDias } from "../core/dates.js";
+import { sumarDias, mesDe } from "../core/dates.js";
 import { textoRequerido, textoOpcional, resultado } from "../core/validation.js";
-import { ocurrencias, proximas, erroresRegla } from "./periodos.js";
+import { ocurrencias, proximas, erroresRegla, claveOcurrencia } from "./periodos.js";
 
 export const PREFIJO = { obligacion: "o", deuda: "d", recurrente: "r", meta: "m" };
 export const claveVinculo = (tipo, id, periodo) => `${PREFIJO[tipo]}:${id}__${periodo}`;
 
-/** Lo pagado (o recibido) para una ocurrencia concreta, sumando todos los meses. */
-export function pagadoVinculo(agregados, clave) {
-  return Object.values(agregados || {}).reduce((a, doc) => a + (doc?.porVinculo?.[clave] || 0), 0);
+/**
+ * Lo pagado de cada ocurrencia de `item` (gasto fijo, deuda, ingreso o meta): devuelve (fecha) → centavos.
+ * Se busca por periodo (el mes, la semana…) y no por fecha exacta: si cambias el día de un gasto que ya
+ * pagaste, ese mes sigue pagado. Con la fecha exacta volvía a salir pendiente y se contaba dos veces.
+ */
+export function pagosPorOcurrencia(agregados, tipo, item) {
+  const inicio = claveVinculo(tipo, item.id, "");
+  const pagos = new Map();
+  for (const doc of Object.values(agregados || {})) {
+    for (const [k, monto] of Object.entries(doc?.porVinculo || {})) {
+      if (!k.startsWith(inicio)) continue;
+      const clave = claveOcurrencia(item.regla, k.slice(inicio.length));
+      pagos.set(clave, (pagos.get(clave) || 0) + monto);
+    }
+  }
+  return (fecha) => pagos.get(claveOcurrencia(item.regla, fecha)) || 0;
+}
+
+// ---------- Cambios de monto ----------
+// Al subir el monto (la renta pasa de $100 a $120), los meses anteriores ya pagados con $100 salían
+// «Vencido, faltan $20». `regla.antes` recuerda el monto anterior: [{ hasta, montoCentavos }].
+// Va dentro de `regla` porque firestore.rules ya lo acepta ahí (no hay que publicar reglas).
+
+/** Lo que tocaba pagar en `fecha`: el monto de hoy, o el de antes si ese periodo se pagó completo con él. */
+export function montoDeOcurrencia(regla, fecha, monto, pagado) {
+  const antes = Array.isArray(regla?.antes) ? regla.antes : [];
+  const previo = antes.find((x) => fecha <= x?.hasta && pagado >= x?.montoCentavos);
+  return previo ? Math.min(monto, previo.montoCentavos) : monto;
+}
+
+/**
+ * `datos` listos para guardar en lugar de `anterior`: si el monto subió, anota el de antes para los
+ * meses pasados (el mes actual sí pide la diferencia). `campo` = montoCentavos, pagoCentavos o aportacionCentavos.
+ */
+export function conMontoAnterior(datos, anterior, campo, hoy) {
+  if (!anterior?.regla || !datos.regla) return datos;
+  const antes = Array.isArray(anterior.regla.antes) ? [...anterior.regla.antes] : [];
+  const hasta = sumarDias(`${mesDe(hoy)}-01`, -1);
+  if (datos[campo] > anterior[campo] && anterior.regla.desde <= hasta) antes.push({ hasta, montoCentavos: anterior[campo] });
+  return antes.length ? { ...datos, regla: { ...datos.regla, antes } } : datos;
 }
 
 /** Total pagado a una deuda (todos sus pagos, vinculados a periodo o no). */
@@ -109,10 +146,11 @@ export function resumenDeuda(deuda, agregados, hoy) {
   const pagosRestantes = saldoActual > 0 ? Math.ceil(saldoActual / deuda.pagoCentavos) : 0;
   // Se reparte lo que falta entre las fechas que vienen. Una cuota pagada a medias sigue siendo la siguiente (por el resto).
   const fechas = [];
+  const pagadoEn = pagosPorOcurrencia(agregados, "deuda", deuda);
   let restante = saldoActual;
   for (const f of pagosRestantes ? proximas(deuda.regla, hoy, pagosRestantes + 3) : []) {
     if (restante <= 0) break;
-    const falta = Math.min(deuda.pagoCentavos - pagadoVinculo(agregados, claveVinculo("deuda", deuda.id, f)), restante);
+    const falta = Math.min(deuda.pagoCentavos - pagadoEn(f), restante);
     if (falta <= 0) continue;
     fechas.push({ fecha: f, monto: falta });
     restante -= falta;
@@ -135,11 +173,12 @@ export function resumenDeuda(deuda, agregados, hoy) {
  */
 export function cuotasDeuda(deuda, agregados, desde, hasta) {
   let restante = Math.max(0, deuda.saldoInicialCentavos - pagadoDeuda(agregados, deuda.id));
+  const pagadoEn = pagosPorOcurrencia(agregados, "deuda", deuda);
   const out = [];
   for (const fecha of ocurrencias(deuda.regla, desde, hasta)) {
-    const pagado = pagadoVinculo(agregados, claveVinculo("deuda", deuda.id, fecha));
+    const pagado = pagadoEn(fecha);
     // `restante` ya no incluye lo pagado: la cuota completa es lo pagado más lo que aún se debe.
-    const cuota = Math.max(pagado, Math.min(deuda.pagoCentavos, restante + pagado));
+    const cuota = Math.max(pagado, Math.min(montoDeOcurrencia(deuda.regla, fecha, deuda.pagoCentavos, pagado), restante + pagado));
     if (cuota <= 0) continue;
     restante -= cuota - pagado;
     out.push({ fecha, cuota, pagado });
@@ -162,12 +201,14 @@ export function eventos({ obligaciones = [], deudas = [], recurrentes = [], agre
   const out = [];
 
   for (const o of obligaciones.filter((x) => x.activa !== false)) {
+    const pagadoEn = pagosPorOcurrencia(agregados, "obligacion", o);
     for (const f of ocurrencias(o.regla, vencidasDesde, hasta)) {
-      const pagado = pagadoVinculo(agregados, claveVinculo("obligacion", o.id, f));
-      const estado = estadoOcurrencia({ monto: o.montoCentavos, pagado, fecha: f, hoy });
+      const pagado = pagadoEn(f);
+      const monto = montoDeOcurrencia(o.regla, f, o.montoCentavos, pagado);
+      const estado = estadoOcurrencia({ monto, pagado, fecha: f, hoy });
       if (estado === "pagada" || (f < hoy && estado !== "vencida")) continue;
       out.push({ fecha: f, clase: "obligacion", ref: o, nombre: o.nombre, cajaId: o.cajaId, cuentaId: o.cuentaId,
-        categoriaId: o.categoriaId, monto: o.montoCentavos - pagado, pagado, estado, periodo: f });
+        categoriaId: o.categoriaId, monto: monto - pagado, pagado, estado, periodo: f });
     }
   }
 
@@ -181,8 +222,9 @@ export function eventos({ obligaciones = [], deudas = [], recurrentes = [], agre
   }
 
   for (const r of recurrentes.filter((x) => x.activa !== false)) {
+    const recibidoEn = pagosPorOcurrencia(agregados, "recurrente", r);
     for (const f of ocurrencias(r.regla, hoy, hasta)) {
-      const recibido = pagadoVinculo(agregados, claveVinculo("recurrente", r.id, f));
+      const recibido = recibidoEn(f);
       if (recibido >= r.montoCentavos) continue;
       out.push({ fecha: f, clase: r.tipo, ref: r, nombre: r.nombre, cajaId: r.cajaId, cuentaId: r.cuentaId,
         cajaDestinoId: r.cajaDestinoId, cuentaDestinoId: r.cuentaDestinoId, categoriaId: r.categoriaId,

@@ -15,6 +15,7 @@ import { hoy, mesDe } from "../core/dates.js";
 import { mensajeDeError } from "../core/errors.js";
 import { getState, modoCuentas } from "../core/state.js";
 import { validarMovimiento, construirMovimiento } from "../domain/movimientos.js";
+import { claveOcurrencia } from "../domain/periodos.js";
 import { etiquetaMsi } from "../domain/tarjetas.js";
 import { movimientosRepo } from "../data/movimientosRepo.js";
 import { confirmar } from "./confirmation.js";
@@ -111,7 +112,10 @@ export async function desmarcarPagado(item) {
   });
   if (!ok) return;
   try {
-    const pagos = (await movimientosRepo.pagosDe(uid, campoId, item.ref.id)).filter((m) => m[campoPeriodo] === item.periodo);
+    // El mismo mes (o semana), aunque se haya pagado antes de cambiar el día.
+    const deEste = claveOcurrencia(item.ref.regla, item.periodo);
+    const pagos = (await movimientosRepo.pagosDe(uid, campoId, item.ref.id))
+      .filter((m) => m[campoPeriodo] && claveOcurrencia(item.ref.regla, m[campoPeriodo]) === deEste);
     if (!pagos.length) {
       toastError("No se encontró ese pago en este dispositivo. Conéctate a internet e intenta de nuevo.");
       return;

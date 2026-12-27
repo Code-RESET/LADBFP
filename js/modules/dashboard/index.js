@@ -22,7 +22,7 @@ import { subscribe, getState, catalogosListos, planListo, cajaPorId, cuentaPorId
 import { sincronizarBarraEstado } from "../../core/theme.js";
 import { mensajeDeError } from "../../core/errors.js";
 import { saldosPor, patrimonio, desgloseCaja } from "../../domain/saldos.js";
-import { balanceDelMes, ingresosFijosDelMes } from "../../domain/mes.js";
+import { balanceDelMes, ingresosFijosDelMes, sinRenglon } from "../../domain/mes.js";
 import { aportacionesDelMes } from "../../domain/metas.js";
 import { estadoDelMes, pronosticoDias, consejo } from "../../domain/pronostico.js";
 import { diagnosticar } from "../../domain/diagnostico.js";
@@ -195,9 +195,8 @@ export function render(container, ctx) {
     try {
       const [g, i] = await Promise.all([movimientosRepo.delMes(uid, mes, "gasto"), movimientosRepo.delMes(uid, mes, "ingreso")]);
       if (pedido !== pedidoSueltos || !viva) return;
-      // Los pagos de gastos/ingresos fijos ya aparecen en su renglón (☑). Un pago a una deuda sin
-      // mensualidad (p. ej. liquidar una compra a meses) sí va como renglón propio.
-      sueltos = { gasto: g.filter((m) => !m.obligacionId && !(m.deudaId && m.deudaPeriodo)), ingreso: i.filter((m) => !m.recurrenteId) };
+      // Al pintar se quitan los que ya aparecen en el renglón (☑) de su gasto o ingreso fijo (sinRenglon).
+      sueltos = { gasto: g, ingreso: i };
       errorSueltos = null;
     } catch (err) {
       if (pedido !== pedidoSueltos || !viva) return;
@@ -244,8 +243,8 @@ export function render(container, ctx) {
       agregados: s.agregados, categorias: s.categorias, hoy: hoy() });
     const ingFijos = ingresosFijosDelMes({ mes, recurrentes: s.recurrentes, agregados: s.agregados });
     filas = {
-      gastos: renglones(b.fijos, sueltos.gasto || [], "Pagado"),
-      ingresos: renglones(ingFijos, sueltos.ingreso || [], "Recibido"),
+      gastos: renglones(b.fijos, sinRenglon(sueltos.gasto || [], b.fijos), "Pagado"),
+      ingresos: renglones(ingFijos, sinRenglon(sueltos.ingreso || [], ingFijos), "Recibido"),
       ahorro: renglones(aportacionesDelMes({ mes, metas: s.metas, agregados: s.agregados, hoy: hoy() }), [], "Aportado"),
     };
     const porCaja = saldosPor(s.agregados, "porCaja");

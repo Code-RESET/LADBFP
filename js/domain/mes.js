@@ -11,8 +11,8 @@
 // ============================================================
 
 import { mesSiguiente, sumarDias } from "../core/dates.js";
-import { ocurrencias } from "./periodos.js";
-import { claveVinculo, pagadoVinculo, cuotasDeuda } from "./compromisos.js";
+import { ocurrencias, claveOcurrencia } from "./periodos.js";
+import { pagosPorOcurrencia, montoDeOcurrencia, cuotasDeuda } from "./compromisos.js";
 import { flujoDelMes } from "./metricas.js";
 import { etiquetaMsi } from "./tarjetas.js";
 
@@ -38,11 +38,14 @@ export function gastosFijosDelMes({ mes, obligaciones = [], deudas = [], agregad
   const out = [];
   const atrasoDesde = sumarDias(hoy, -60);
   for (const o of obligaciones.filter((x) => x.activa !== false)) {
+    const pagadoEn = pagosPorOcurrencia(agregados, "obligacion", o);
     for (const f of ocurrencias(o.regla, inicio, fin)) {
-      const pagado = pagadoVinculo(agregados, claveVinculo("obligacion", o.id, f));
+      const pagado = pagadoEn(f);
+      // Si pagaste de más (el recibo llegó más alto), el renglón vale lo que pagaste: es lo que suma el total.
+      const monto = Math.max(pagado, montoDeOcurrencia(o.regla, f, o.montoCentavos, pagado));
       out.push({ clase: "obligacion", ref: o, nombre: o.nombre, categoriaId: o.categoriaId, formaPago: o.formaPago || "", nota: o.nota || "",
-        fecha: f, dia: Number(f.slice(8)), monto: o.montoCentavos, pagado, pendiente: Math.max(0, o.montoCentavos - pagado),
-        estado: estadoGasto({ monto: o.montoCentavos, pagado, fecha: f, hoy }), periodo: f });
+        fecha: f, dia: Number(f.slice(8)), monto, pagado, pendiente: monto - pagado,
+        estado: estadoGasto({ monto, pagado, fecha: f, hoy }), periodo: f });
     }
   }
   for (const dd of deudas.filter((x) => x.activa !== false)) {
@@ -68,14 +71,34 @@ export function ingresosFijosDelMes({ mes, recurrentes = [], agregados }) {
   const { inicio, fin } = rangoMes(mes);
   const out = [];
   for (const r of recurrentes.filter((x) => x.activa !== false && x.tipo === "ingreso")) {
+    const recibidoEn = pagosPorOcurrencia(agregados, "recurrente", r);
     for (const f of ocurrencias(r.regla, inicio, fin)) {
-      const recibido = pagadoVinculo(agregados, claveVinculo("recurrente", r.id, f));
+      const recibido = recibidoEn(f);
+      const monto = Math.max(recibido, montoDeOcurrencia(r.regla, f, r.montoCentavos, recibido));
       out.push({ clase: "ingreso", ref: r, nombre: r.nombre, categoriaId: r.categoriaId, cajaId: r.cajaId, cuentaId: r.cuentaId,
-        fecha: f, dia: Number(f.slice(8)), monto: r.montoCentavos, pagado: recibido, pendiente: Math.max(0, r.montoCentavos - recibido),
-        estado: recibido >= r.montoCentavos ? "Recibido" : "Pendiente", periodo: f });
+        fecha: f, dia: Number(f.slice(8)), monto, pagado: recibido, pendiente: monto - recibido,
+        estado: recibido >= monto ? "Recibido" : "Pendiente", periodo: f });
     }
   }
   return out.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.nombre.localeCompare(b.nombre, "es"));
+}
+
+const VINCULOS = [["obligacion", "obligacionId", "obligacionPeriodo"], ["deuda", "deudaId", "deudaPeriodo"], ["ingreso", "recurrenteId", "recurrentePeriodo"]];
+
+/**
+ * Movimientos que no están representados por ningún renglón fijo de `filas` (gastosFijosDelMes o
+ * ingresosFijosDelMes): los de una vez, y los pagos de algo que ya eliminaste o desactivaste, o que
+ * tocaba en otro mes. Todos suman en el total, así que todos deben verse.
+ */
+export function sinRenglon(movimientos, filas) {
+  const reglas = new Map(filas.map((f) => [`${f.clase}:${f.ref.id}`, f.ref.regla]));
+  const conRenglon = new Set(filas.map((f) => `${f.clase}:${f.ref.id}:${claveOcurrencia(f.ref.regla, f.periodo)}`));
+  return movimientos.filter((m) => {
+    const v = VINCULOS.find(([, id, periodo]) => m[id] && m[periodo]);
+    if (!v) return true;
+    const item = `${v[0]}:${m[v[1]]}`;
+    return !conRenglon.has(`${item}:${claveOcurrencia(reglas.get(item), m[v[2]])}`);
+  });
 }
 
 /** Ingresos fijos esperados en `mes` que aún no se registran ("por cobrar"); monto = lo que falta. */
