@@ -59,7 +59,7 @@ const saldos = () => page.evaluate(async () => {
   const cuentas = saldosPor(s.agregados, "porCuenta");
   return { ...Object.fromEntries(s.cajas.map((c) => [c.nombre, cajas[c.id] || 0])), ...Object.fromEntries(s.cuentas.map((c) => [`banco:${c.nombre}`, cuentas[c.id] || 0])) };
 });
-const tarjetaTexto = () => texto('.tarjeta-credito:has-text("Liverpool")');
+const tarjetaTexto = () => texto('.tarjeta-credito:has-text("Tienda Norte")');
 async function esperarTexto(sel, fragmento, timeout = 10000) {
   await page.waitForFunction(([s, f]) => document.querySelector(s)?.innerText.includes(f), [sel, fragmento], { timeout })
     .catch(async () => { throw new Error(`«${fragmento}» no aparece en ${sel}: ${await page.locator(sel).first().innerText().catch(() => "(no existe)")}`); });
@@ -94,13 +94,13 @@ await paso("preparación: cajas y saldos iniciales (HD Crédit $50,000 en BBVA, 
   esperar(!(await page.locator('.capa input[name="pagoCon"]').count()), "sin tarjetas no se pregunta con qué pagaste");
 });
 
-await paso("Tarjetas: vacío → alta de Liverpool (corte, límite de pago, límite $30,000) que ya debía $4,000", async () => {
+await paso("Tarjetas: vacío → alta de Tienda Norte (corte, límite de pago, límite $30,000) que ya debía $4,000", async () => {
   await page.click('.tabbar a[href="#/mas"]');
   await page.click('#app-content a[href="#/tarjetas"]');
   await page.waitForSelector('.hoja-vacia[data-accion="nueva-tarjeta"]');
   await page.click('.hoja-vacia[data-accion="nueva-tarjeta"]');
   await hojaLista();
-  await page.fill('.capa input[name="nombre"]', "Liverpool");
+  await page.fill('.capa input[name="nombre"]', "Tienda Norte");
   await page.fill('.capa input[name="diaCorte"]', String(CREDITO.diaCorte));
   await page.fill('.capa input[name="diaLimite"]', String(CREDITO.diaLimite));
   await page.fill('.capa input[name="limite"]', "30000");
@@ -116,18 +116,18 @@ await paso("Tarjetas: vacío → alta de Liverpool (corte, límite de pago, lím
   esperar(t.includes("Debes $4,000") && t.includes("Disponible $26,000 de $30,000") && t.includes(formatFecha(LIMITE_PAGO)), t);
   esperar(t.includes("La pagas con Sueldo personal"), t);
   const s = await saldos();
-  esperar(s["Sueldo personal"] === 600000 && s["banco:Nu"] === 1000000 && s["banco:Liverpool"] === -400000, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 600000 && s["banco:Nu"] === 1000000 && s["banco:Tienda Norte"] === -400000, JSON.stringify(s));
 });
 
-await paso("Bancos: Liverpool no aparece como banco; hay acceso a Tarjetas de crédito", async () => {
+await paso("Bancos: Tienda Norte no aparece como banco; hay acceso a Tarjetas de crédito", async () => {
   await ir("cuentas");
   await page.waitForSelector('#app-content a[href="#/tarjetas"]');
   const t = await texto("#app-content");
-  esperar(t.includes("BBVA HD") && t.includes("Tarjetas de crédito") && !(await page.locator('[data-cuenta]:has-text("Liverpool")').count()), t);
-  esperar((await texto('#app-content a[href="#/tarjetas"]')).includes("Liverpool"), "el acceso debería nombrar la tarjeta");
+  esperar(t.includes("BBVA HD") && t.includes("Tarjetas de crédito") && !(await page.locator('[data-cuenta]:has-text("Tienda Norte")').count()), t);
+  esperar((await texto('#app-content a[href="#/tarjetas"]')).includes("Tienda Norte"), "el acceso debería nombrar la tarjeta");
 });
 
-await paso("registro rápido: Gasolina $800 pagada con Liverpool → la caja baja, el banco no", async () => {
+await paso("registro rápido: Gasolina $800 pagada con Tienda Norte → la caja baja, el banco no", async () => {
   await ir("dashboard");
   await page.waitForSelector("#seccion-tarjetas");
   await page.click('#seccion-gastos [data-nuevo="gasto"]');
@@ -136,26 +136,26 @@ await paso("registro rápido: Gasolina $800 pagada con Liverpool → la caja baj
   esperar(!(await page.locator('.capa input[name="msi"]').isVisible()), "meses sin intereses solo con tarjeta");
   await page.keyboard.press("Escape");
   await sinHojas();
-  await nuevoGasto({ nombre: "Gasolina", monto: "800", caja: "Sueldo personal", tarjeta: "Liverpool" });
+  await nuevoGasto({ nombre: "Gasolina", monto: "800", caja: "Sueldo personal", tarjeta: "Tienda Norte" });
   await esperarTexto("#seccion-gastos", "Gasolina");
   const fila = await texto('#seccion-gastos .fila--hoja:has-text("Gasolina")');
-  esperar(fila.includes("💳 Liverpool") && fila.includes("$800"), fila);
+  esperar(fila.includes("💳 Tienda Norte") && fila.includes("$800"), fila);
   const s = await saldos();
-  esperar(s["Sueldo personal"] === 520000 && s["banco:Nu"] === 1000000 && s["banco:Liverpool"] === -480000, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 520000 && s["banco:Nu"] === 1000000 && s["banco:Tienda Norte"] === -480000, JSON.stringify(s));
 });
 
 await paso("compra a 12 meses sin intereses: Pantalla $12,000 → no cuenta hoy; la mensualidad sale en su mes", async () => {
   const gastosAntes = await texto("#seccion-gastos .seccion__titulo");
-  await nuevoGasto({ nombre: "Pantalla", monto: "12000", caja: "Sueldo personal", tarjeta: "Liverpool", meses: 12 });
+  await nuevoGasto({ nombre: "Pantalla", monto: "12000", caja: "Sueldo personal", tarjeta: "Tienda Norte", meses: 12 });
   await page.waitForSelector(".toast", { hasText: "a 12 meses" });
   esperar((await texto("#seccion-gastos .seccion__titulo")) === gastosAntes, "la compra a meses no debe sumar a los gastos de hoy");
   esperar(!(await page.locator('#seccion-gastos .fila--hoja:has-text("Pantalla")').count()) || mesDe(PRIMERA_MSI) === mesDe(hoyMx), "no debería salir este mes");
   const s = await saldos();
-  esperar(s["Sueldo personal"] === 520000 && s["banco:Liverpool"] === -480000, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 520000 && s["banco:Tienda Norte"] === -480000, JSON.stringify(s));
   await ir(`dashboard?mes=${mesDe(PRIMERA_MSI)}`);
   await esperarTexto("#seccion-gastos", "Pantalla");
   const fila = await texto('#seccion-gastos .fila--hoja:has-text("Pantalla")');
-  esperar(fila.includes("Pantalla 1 de 12") && fila.includes("Sueldo personal · 💳 Liverpool") && fila.includes("$1,000.00"), fila);
+  esperar(fila.includes("Pantalla 1 de 12") && fila.includes("Sueldo personal · 💳 Tienda Norte") && fila.includes("$1,000.00"), fila);
   await page.screenshot({ path: `${SHOTS}/tc-mi-mes-msi.png`, fullPage: true });
 });
 
@@ -182,15 +182,15 @@ await paso("pagar desde Mi mes $4,000 (para no generar intereses) desde Nu: no e
   await page.screenshot({ path: `${SHOTS}/tc-pagar.png` });
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  await page.waitForSelector(".toast", { hasText: "Pagaste $4,000.00 a Liverpool" });
+  await page.waitForSelector(".toast", { hasText: "Pagaste $4,000.00 a Tienda Norte" });
   await esperarTexto("#seccion-tarjetas", "Al corriente");
   let s = await saldos();
-  esperar(s["Sueldo personal"] === 520000 && s["banco:Nu"] === 600000 && s["banco:Liverpool"] === -80000, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 520000 && s["banco:Nu"] === 600000 && s["banco:Tienda Norte"] === -80000, JSON.stringify(s));
   esperar((await texto("#seccion-gastos .seccion__titulo")) === gastos, "pagar la tarjeta no es gasto");
   await page.click(".toast__accion"); // Deshacer
   await esperarTexto("#seccion-tarjetas", "Paga $4,000");
   s = await saldos();
-  esperar(s["banco:Nu"] === 1000000 && s["banco:Liverpool"] === -480000, JSON.stringify(s));
+  esperar(s["banco:Nu"] === 1000000 && s["banco:Tienda Norte"] === -480000, JSON.stringify(s));
 });
 
 await paso("pagar todo lo que debes ($4,800) desde Tarjetas → solo quedan las compras a meses", async () => {
@@ -205,7 +205,7 @@ await paso("pagar todo lo que debes ($4,800) desde Tarjetas → solo quedan las 
   await sinHojas();
   await esperarTexto(".tarjeta-credito", "Solo te faltan tus compras a meses");
   const s = await saldos();
-  esperar(s["Sueldo personal"] === 520000 && s["banco:Nu"] === 520000 && s["banco:Liverpool"] === 0, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 520000 && s["banco:Nu"] === 520000 && s["banco:Tienda Norte"] === 0, JSON.stringify(s));
 });
 
 await paso("mensualidad ☐ → ☑ en Mi mes: sale del banco de la caja y la tarjeta muestra la 2 de 12", async () => {
@@ -215,7 +215,7 @@ await paso("mensualidad ☐ → ☑ en Mi mes: sale del banco de la caja y la ta
   await page.waitForSelector('#seccion-gastos .fila--hoja:has-text("Pantalla") button.casilla[aria-checked="true"]');
   await page.waitForTimeout(400);
   const s = await saldos();
-  esperar(s["Sueldo personal"] === 420000 && s["banco:Nu"] === 420000 && s["banco:Liverpool"] === 0, JSON.stringify(s));
+  esperar(s["Sueldo personal"] === 420000 && s["banco:Nu"] === 420000 && s["banco:Tienda Norte"] === 0, JSON.stringify(s));
   await ir("tarjetas");
   await esperarTexto(".tarjeta-credito", "2 de 12");
   esperar((await tarjetaTexto()).includes("Debes $11,000"), await tarjetaTexto());
@@ -269,7 +269,7 @@ await paso("Revisar mis datos: nada que corregir en tarjetas ni cajas", async ()
     const { hoy } = await import("/js/core/dates.js");
     return diagnosticar({ ...getState(), hoy: hoy() }).map((x) => x.titulo);
   });
-  esperar(!h.some((t) => t.includes("Liverpool") || t.includes("negativo") || t.includes("compra a meses")), h.join(" | "));
+  esperar(!h.some((t) => t.includes("Tienda Norte") || t.includes("negativo") || t.includes("compra a meses")), h.join(" | "));
 });
 
 await paso("modo oscuro: Tarjetas y Mi mes", async () => {

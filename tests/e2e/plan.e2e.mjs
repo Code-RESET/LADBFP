@@ -58,16 +58,16 @@ await paso("preparación: cajas y saldos iniciales (Reset $20,000 · Sueldo $3,0
   esperar((await page.locator(".hero__etiqueta").textContent()).trim().startsWith("Te quedan"), "Mi mes muestra lo que queda del mes");
 });
 
-await paso("DÉFICIT: presupuesto semanal sugerido → 🔴 −$521", async () => {
+await paso("DÉFICIT: presupuesto semanal sugerido → 🔴 −$402", async () => {
   await page.goto(URL_APP.replace(/#.*/, "") + "#/plan?tab=presupuesto");
   await page.click('[data-sugerencia^="presupuesto:"]');
   await hojaLista();
-  esperar((await texto(".resumen-presupuesto")).includes("-$521.00"), await texto(".resumen-presupuesto"));
+  esperar((await texto(".resumen-presupuesto")).includes("-$402.00"), await texto(".resumen-presupuesto"));
   await page.click('.capa button[type="submit"]');
   await sinHojas();
   await page.waitForSelector(".tarjeta-presupuesto");
   const t = await texto(".tarjeta-presupuesto");
-  esperar(t.includes("Deficitario") && t.includes("-$521.00"), t);
+  esperar(t.includes("Deficitario") && t.includes("-$402.00"), t);
 });
 
 /** v1.3: registro rápido de Mi mes (nombre + monto + caja + "se repite cada mes el día N"). */
@@ -83,18 +83,19 @@ async function registrar({ boton = ".tabbar__nuevo", tipo, nombre, monto, caja, 
   await sinHojas();
 }
 
-await paso("gasto fijo desde Mi mes: Trabajadora $8,000 (Reset Alarmas)", async () => {
+await paso("gasto fijo desde Mi mes: Ayudante $8,000 (Reset Alarmas)", async () => {
   await page.goto(URL_APP.replace(/#.*/, "") + "#/dashboard");
   await page.waitForSelector(".hero");
-  await registrar({ nombre: "Trabajadora", monto: "8000", caja: "Reset Alarmas", dia: DIA });
-  await page.waitForSelector('.fila--hoja:has-text("Trabajadora")');
-  esperar((await texto('.fila--hoja:has-text("Trabajadora")')).includes("$8,000.00"), "monto");
+  await registrar({ nombre: "Ayudante", monto: "8000", caja: "Reset Alarmas", dia: DIA });
+  await page.waitForSelector('.fila--hoja:has-text("Ayudante")');
+  esperar((await texto('.fila--hoja:has-text("Ayudante")')).includes("$8,000.00"), "monto");
 });
 
-await paso("DEUDA: Dra. Marcela $30,000 con pagos de $6,000 → 5 pagos", async () => {
+await paso("DEUDA: Préstamo Uno $30,000 con pagos de $6,000 → 5 pagos", async () => {
   await page.goto(URL_APP.replace(/#.*/, "") + "#/plan?tab=deudas");
   await page.click('[data-sugerencia^="deuda:0"]');
   await hojaLista();
+  await page.fill('.capa input[name="acreedor"]', "Préstamo Uno");
   await page.fill('.capa input[name="saldoInicial"]', "30000");
   await page.fill('.capa input[name="pago"]', "6000");
   await page.fill('.capa input[name="diaMes"]', String(DIA));
@@ -130,21 +131,21 @@ await paso("PUEDES GASTAR (Más → ¿Cuánto puedo gastar?): $14,000 − $8,000
   // pendiente (vencida) y también cuenta: $16,000 apartados y quedan $1,000.
   const [apartado, quedan] = MISMO_MES ? ["-$8,000.00", "$9,000.00"] : ["-$16,000.00", "$1,000.00"];
   esperar(pie.includes("$17,000.00") && pie.includes(apartado) && pie.includes(quedan), pie);
-  esperar((await texto(".lista-alertas")).includes("-$521.00"), "aviso de déficit");
+  esperar((await texto(".lista-alertas")).includes("-$402.00"), "aviso de déficit");
   await page.goto(URL_APP.replace(/#.*/, "") + "#/dashboard");
   await page.waitForSelector(".hero");
-  esperar((await page.locator('.fila--hoja:has-text("Trabajadora") button.casilla[aria-checked="false"]').count()) === 1, "Trabajadora pendiente en Mi mes");
-  if (MISMO_MES) esperar((await page.locator('.fila--hoja:has-text("Dra. Marcela") button.casilla[aria-checked="true"]').count()) >= 1, "pago de la deuda ☑ en Mi mes");
+  esperar((await page.locator('.fila--hoja:has-text("Ayudante") button.casilla[aria-checked="false"]').count()) === 1, "Ayudante pendiente en Mi mes");
+  if (MISMO_MES) esperar((await page.locator('.fila--hoja:has-text("Préstamo Uno") button.casilla[aria-checked="true"]').count()) >= 1, "pago de la deuda ☑ en Mi mes");
   await page.screenshot({ path: `${SHOTS}/f2-inicio.png`, fullPage: true });
 });
 
-await paso("cobertura de $521 vuelve sostenible el presupuesto y entra al disponible", async () => {
+await paso("cobertura de $402 vuelve sostenible el presupuesto y entra al disponible", async () => {
   await page.goto(URL_APP.replace(/#.*/, "") + "#/plan?tab=presupuesto");
   await page.click("[data-editar^='presupuesto:']");
   await hojaLista();
   await page.click('[data-agregar="cobertura"]');
   await page.selectOption('.capa select[name="coberturaCaja"]', "reset-alarmas");
-  await page.fill('.capa input[name="coberturaMonto"]', "521");
+  await page.fill('.capa input[name="coberturaMonto"]', "402");
   esperar((await texto(".resumen-presupuesto")).includes("Sostenible"), "sostenible");
   await page.click('.capa button[type="submit"]');
   await sinHojas();
@@ -175,7 +176,7 @@ await paso("ingreso fijo (cobranza) desde Mi mes y marcarlo recibido", async () 
 
 await paso("un renglón de deuda en Mi mes abre su formulario completo", async () => {
   if (!MISMO_MES) return;
-  await page.locator('.fila--hoja:has-text("Dra. Marcela") [data-abrir]').first().click();
+  await page.locator('.fila--hoja:has-text("Préstamo Uno") [data-abrir]').first().click();
   await hojaLista();
   await page.waitForSelector('.capa input[name="saldoInicial"]');
   await page.keyboard.press("Escape");

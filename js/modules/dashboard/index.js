@@ -22,7 +22,7 @@ import { subscribe, getState, catalogosListos, planListo, cajaPorId, cuentaPorId
 import { sincronizarBarraEstado } from "../../core/theme.js";
 import { mensajeDeError } from "../../core/errors.js";
 import { saldosPor, patrimonio, desgloseCaja } from "../../domain/saldos.js";
-import { balanceDelMes, ingresosFijosDelMes } from "../../domain/mes.js";
+import { balanceDelMes, ingresosFijosDelMes, sinRenglon } from "../../domain/mes.js";
 import { aportacionesDelMes } from "../../domain/metas.js";
 import { estadoDelMes, pronosticoDias, consejo } from "../../domain/pronostico.js";
 import { diagnosticar } from "../../domain/diagnostico.js";
@@ -67,7 +67,7 @@ function renglones(fijos, sueltos, hechoSi) {
   ].sort((a, b) => a.dia - b.dia || a.nombre.localeCompare(b.nombre, "es"));
 }
 
-/** "💳 Liverpool" si el renglón se paga con tarjeta de crédito (compra, gasto fijo o mensualidad a meses). */
+/** "💳 Tienda Norte" si el renglón se paga con tarjeta de crédito (compra, gasto fijo o mensualidad a meses). */
 function conTarjeta(r) {
   if (r.fijo?.msi) return `💳 ${cuentaPorId(r.fijo.ref.tarjetaId)?.nombre || r.fijo.ref.acreedor}`;
   const cuenta = cuentaPorId(r.mov?.cuentaId || (r.fijo?.clase === "obligacion" ? r.fijo.ref.cuentaId : null));
@@ -167,6 +167,8 @@ export function render(container, ctx) {
   let tarjetas = null; // [{ cuenta, estado }] (services/tarjetas.js)
   let pagos = [];      // lo que vence pronto o ya venció (domain/porPagar.js)
   let pedidoTarjetas = 0;
+  let pedidoSueltos = 0;
+  let mesHoy = mesDe(hoy()); // para notar el cambio de mes si la app se queda abierta
   let viva = true;  // false al salir de la pantalla: una carga que llegue tarde no debe pintar encima de otra
 
   /** Estado de las tarjetas (lee solo lo de después de su corte; se recuerda si nada cambió). */
@@ -189,16 +191,15 @@ export function render(container, ctx) {
   }
 
   async function cargarSueltos() {
-    const pedido = mes;
+    const pedido = ++pedidoSueltos;
     try {
       const [g, i] = await Promise.all([movimientosRepo.delMes(uid, mes, "gasto"), movimientosRepo.delMes(uid, mes, "ingreso")]);
-      if (pedido !== mes || !viva) return;
-      // Los pagos de gastos/ingresos fijos ya aparecen en su renglón (☑). Un pago a una deuda sin
-      // mensualidad (p. ej. liquidar una compra a meses) sí va como renglón propio.
-      sueltos = { gasto: g.filter((m) => !m.obligacionId && !(m.deudaId && m.deudaPeriodo)), ingreso: i.filter((m) => !m.recurrenteId) };
+      if (pedido !== pedidoSueltos || !viva) return;
+      // Al pintar se quitan los que ya aparecen en el renglón (☑) de su gasto o ingreso fijo (sinRenglon).
+      sueltos = { gasto: g, ingreso: i };
       errorSueltos = null;
     } catch (err) {
-      if (!viva) return;
+      if (pedido !== pedidoSueltos || !viva) return;
       errorSueltos = mensajeDeError(err, "No se pudieron cargar los registros del mes.");
     }
     pintar();
@@ -242,8 +243,8 @@ export function render(container, ctx) {
       agregados: s.agregados, categorias: s.categorias, hoy: hoy() });
     const ingFijos = ingresosFijosDelMes({ mes, recurrentes: s.recurrentes, agregados: s.agregados });
     filas = {
-      gastos: renglones(b.fijos, sueltos.gasto || [], "Pagado"),
-      ingresos: renglones(ingFijos, sueltos.ingreso || [], "Recibido"),
+      gastos: renglones(b.fijos, sinRenglon(sueltos.gasto || [], b.fijos), "Pagado"),
+      ingresos: renglones(ingFijos, sinRenglon(sueltos.ingreso || [], ingFijos), "Recibido"),
       ahorro: renglones(aportacionesDelMes({ mes, metas: s.metas, agregados: s.agregados, hoy: hoy() }), [], "Aportado"),
     };
     const porCaja = saldosPor(s.agregados, "porCaja");
@@ -432,9 +433,16 @@ export function render(container, ctx) {
   observador.observe(container);
 
   // Cada registro cambia los agregados del mes: recargar la lista de lo registrado.
-  const firmaMes = () => JSON.stringify(getState().agregados?.[mes] || {});
+  // (y la revisión: renombrar un gasto no cambia ningún total).
+  const firmaMes = () => JSON.stringify([getState().revisionMovimientos, getState().agregados?.[mes] || {}]);
   let firma = firmaMes();
   const cancelarState = subscribe(() => {
+    if (mesDe(hoy()) !== mesHoy) {
+      // Empezó otro mes con la app abierta: si veías el mes actual, pasa al nuevo.
+      const veiaElActual = mes === mesHoy;
+      mesHoy = mesDe(hoy());
+      if (veiaElActual) cambiarMes(mesHoy);
+    }
     const nueva = firmaMes();
     if (nueva !== firma) { firma = nueva; cargarSueltos(); }
     pintar();

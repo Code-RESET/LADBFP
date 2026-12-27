@@ -61,7 +61,7 @@ function formulario(c, agregados) {
       <p class="campo__label">Dinero en esta cuenta por caja</p>
       <ul class="sublista">${desglose.map((d) => html`<li><span>${cajaPorId(d.cajaId)?.nombre || "—"}</span><span>${formatMonto(d.saldo)}</span></li>`)}</ul>
     </div>` : ""}
-    ${campo({ label: "Nombre del banco o lugar", nombre: "nombre", control: html`<input name="nombre" maxlength="40" value="${c.nombre || ""}" placeholder="Ej. BanCoppel, Efectivo, Caja de ahorro" required />` })}
+    ${campo({ label: "Nombre del banco o lugar", nombre: "nombre", control: html`<input name="nombre" maxlength="40" value="${c.nombre || ""}" placeholder="Ej. Banco Uno, Efectivo, Caja de ahorro" required />` })}
     ${soloCuentas ? html`<label class="otro-tipo"><input type="checkbox" name="noGastar" ${c.id && !cuentaParaGastar(c.id) ? "checked" : ""} />
         <span><strong>No es para gastar</strong><small>Ahorro, inversión o negocio (por ejemplo tus préstamos). Aparece aparte en Mis cuentas.</small></span></label>
       ${c.id ? "" : campo({ label: "¿Cuánto tiene hoy? (opcional)", nombre: "saldo",

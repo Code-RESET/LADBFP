@@ -15,6 +15,7 @@ import { hoy, mesDe } from "../core/dates.js";
 import { mensajeDeError } from "../core/errors.js";
 import { getState, modoCuentas } from "../core/state.js";
 import { validarMovimiento, construirMovimiento } from "../domain/movimientos.js";
+import { claveOcurrencia } from "../domain/periodos.js";
 import { etiquetaMsi } from "../domain/tarjetas.js";
 import { movimientosRepo } from "../data/movimientosRepo.js";
 import { confirmar } from "./confirmation.js";
@@ -68,6 +69,10 @@ export function entradaDePago(item, mes, hoyF = hoy()) {
   };
 }
 
+// Lo que se acaba de marcar → totales que había al marcarlo. Mientras no lleguen los totales nuevos la
+// casilla sigue viéndose ☐, y un segundo toque pagaría otra vez.
+const recienMarcados = new Map();
+
 /** ☐ → ☑. Si falta algo (caja desactivada…), abre el formulario completo para elegirlo. */
 export async function marcarPagado(item, mes) {
   const s = getState();
@@ -83,6 +88,9 @@ export async function marcarPagado(item, mes) {
     const { pagarEvento } = await import("../modules/plan/acciones.js");
     return pagarEvento({ ...item, cajaId: item.ref.cajaId, cuentaId: item.ref.cuentaId, monto: item.pendiente });
   }
+  const clave = `${item.clase}:${item.ref.id}:${item.periodo}`;
+  if (recienMarcados.get(clave) === s.agregados) return;
+  recienMarcados.set(clave, s.agregados);
   const id = movimientosRepo.crear(uid, entrada, { onError });
   const verbo = item.clase === "meta" ? "aportado" : entrada.tipo === "ingreso" ? "recibido" : "pagado";
   toast(`✓ ${item.nombre} ${verbo}`, {
@@ -104,7 +112,14 @@ export async function desmarcarPagado(item) {
   });
   if (!ok) return;
   try {
-    const pagos = (await movimientosRepo.pagosDe(uid, campoId, item.ref.id)).filter((m) => m[campoPeriodo] === item.periodo);
+    // El mismo mes (o semana), aunque se haya pagado antes de cambiar el día.
+    const deEste = claveOcurrencia(item.ref.regla, item.periodo);
+    const pagos = (await movimientosRepo.pagosDe(uid, campoId, item.ref.id))
+      .filter((m) => m[campoPeriodo] && claveOcurrencia(item.ref.regla, m[campoPeriodo]) === deEste);
+    if (!pagos.length) {
+      toastError("No se encontró ese pago en este dispositivo. Conéctate a internet e intenta de nuevo.");
+      return;
+    }
     for (const m of pagos) movimientosRepo.anular(uid, m, "Desmarcado en Mi mes", { onError });
     toast(`${item.nombre} quedó pendiente`);
   } catch (err) {

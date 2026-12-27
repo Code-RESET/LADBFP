@@ -1,56 +1,49 @@
 // ============================================================
 // modules/plan/sugerencias.js
-// Datos conocidos del prompt maestro (secciones 14, 21 y 41),
-// ofrecidos como "sugerencias": abren el formulario PRELLENADO
-// para que confirmes o completes antes de guardar. Nada se crea
-// solo, porque varios datos están pendientes (días de pago,
-// montos de deudas) y no se deben asumir (sección 42).
+// Ejemplos comunes que abren el formulario PRELLENADO para que
+// los completes con tus datos antes de guardar. Nada se crea solo.
+// OJO: este archivo es público (GitHub Pages). Aquí no van montos
+// reales ni nombres de personas o acreedores.
 // ============================================================
 
 import { hoy } from "../../core/dates.js";
 import { nombreRepetido } from "../../core/validation.js";
 
 const desde = () => hoy();
+const mensual = (diaMes) => ({ frecuencia: "mensual", diaMes, desde: desde() });
 
 export const SUGERENCIAS = {
   recurrente: [
-    { etiqueta: "Ingresos Reset Alarmas · $18,044/mes", confirmar: "Confirma el día en que suele entrar.",
-      datos: { tipo: "ingreso", nombre: "Ingresos Reset Alarmas", montoCentavos: 1804400, regla: { frecuencia: "mensual", diaMes: 30, desde: desde() },
-        cajaId: "reset-alarmas", cuentaId: "mercado-pago", categoriaId: "in-instalaciones" } },
-    { etiqueta: "Cobranza HD Crédit · $7,577.50 quincenal ($15,155/mes)", confirmar: "",
-      datos: { tipo: "ingreso", nombre: "Cobranza HD Crédit", montoCentavos: 757750, regla: { frecuencia: "quincenal", desde: desde() },
-        cajaId: "hd-credit", cuentaId: "bbva-hd", categoriaId: "in-cobranza" } },
-    { etiqueta: "Nómina IMSS · ~$3,490", confirmar: "Confirma si es mensual o quincenal y el monto exacto.",
-      datos: { tipo: "ingreso", nombre: "Nómina IMSS", montoCentavos: 349000, regla: { frecuencia: "mensual", diaMes: 30, desde: desde() },
-        cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "in-sueldo" } },
-    { etiqueta: "Sueldo personal · HD Crédit → Nu · $3,500/semana", confirmar: "Es la ruta del sueldo (pendiente 42.1): confirma día y cuentas.",
-      datos: { tipo: "transferencia", nombre: "Sueldo personal", montoCentavos: 350000, regla: { frecuencia: "semanal", diaSemana: 5, desde: desde() },
+    { etiqueta: "Ingresos del negocio (cada mes)", confirmar: "Escribe el monto y el día en que suele entrar.",
+      datos: { tipo: "ingreso", nombre: "Ingresos del negocio", regla: mensual(30), cajaId: "reset-alarmas", cuentaId: "mercado-pago", categoriaId: "in-instalaciones" } },
+    { etiqueta: "Cobranza (cada quincena)", confirmar: "Escribe cuánto entra cada quincena.",
+      datos: { tipo: "ingreso", nombre: "Cobranza", regla: { frecuencia: "quincenal", desde: desde() }, cajaId: "hd-credit", cuentaId: "bbva-hd", categoriaId: "in-cobranza" } },
+    { etiqueta: "Nómina", confirmar: "Escribe el monto y confirma si es mensual o quincenal.",
+      datos: { tipo: "ingreso", nombre: "Nómina", regla: mensual(30), cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "in-sueldo" } },
+    { etiqueta: "Pasar mi sueldo a mi cuenta personal (cada semana)", confirmar: "Escribe el monto y confirma el día y las cuentas.",
+      datos: { tipo: "transferencia", nombre: "Sueldo personal", regla: { frecuencia: "semanal", diaSemana: 5, desde: desde() },
         cajaId: "hd-credit", cuentaId: "bbva-hd", cajaDestinoId: "sueldo-personal", cuentaDestinoId: "nu" } },
   ],
   obligacion: [
-    { etiqueta: "Trabajadora · $3,200–$8,000 (presupuesto $8,000)", confirmar: "Confirma la frecuencia y el día de pago.",
-      datos: { nombre: "Trabajadora", montoCentavos: 800000, variable: true, minimoCentavos: 320000, maximoCentavos: 800000,
-        regla: { frecuencia: "mensual", diaMes: 30, desde: desde() }, cajaId: "reset-alarmas", cuentaId: "mercado-pago", categoriaId: "ga-negocio" } },
-    { etiqueta: "Colegiatura (Personal / IMSS)", confirmar: "Escribe el monto y el día.",
-      datos: { nombre: "Colegiatura", regla: { frecuencia: "mensual", diaMes: 5, desde: desde() }, cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "ga-educacion" } },
-    { etiqueta: "Celular (Personal / IMSS)", confirmar: "Escribe el monto y el día.",
-      datos: { nombre: "Celular", regla: { frecuencia: "mensual", diaMes: 10, desde: desde() }, cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "ga-servicios" } },
-    { etiqueta: "Cuota de casa (Personal / IMSS)", confirmar: "Escribe el monto y el día.",
-      datos: { nombre: "Cuota de casa", regla: { frecuencia: "mensual", diaMes: 1, desde: desde() }, cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "ga-casa" } },
+    { etiqueta: "Renta o hipoteca", confirmar: "Escribe el monto y el día.",
+      datos: { nombre: "Renta o hipoteca", regla: mensual(1), cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "ga-vivienda" } },
+    { etiqueta: "Celular", confirmar: "Escribe el monto y el día.",
+      datos: { nombre: "Celular", regla: mensual(10), cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "ga-servicios" } },
+    { etiqueta: "Internet", confirmar: "Escribe el monto y el día.",
+      datos: { nombre: "Internet", regla: mensual(15), cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "ga-servicios" } },
+    { etiqueta: "Luz (el monto cambia)", confirmar: "Escribe el máximo que sueles pagar y el día.",
+      datos: { nombre: "Luz", variable: true, regla: mensual(20), cajaId: "personal-imss", cuentaId: "hsbc", categoriaId: "ga-servicios" } },
   ],
   deuda: [
-    { etiqueta: "Préstamo Dra. Marcela (Reset Alarmas)", confirmar: "Escribe saldo, pago y frecuencia.",
-      datos: { acreedor: "Dra. Marcela", descripcion: "Préstamo", regla: { frecuencia: "mensual", diaMes: 15, desde: desde() }, cajaId: "reset-alarmas", cuentaId: "mercado-pago" } },
-    { etiqueta: "Deuda con mi esposa (Reset Alarmas)", confirmar: "Escribe saldo, pago y frecuencia.",
-      datos: { acreedor: "Esposa", descripcion: "Deuda personal", regla: { frecuencia: "mensual", diaMes: 15, desde: desde() }, cajaId: "reset-alarmas", cuentaId: "mercado-pago" } },
-    { etiqueta: "Electrodomésticos (Reset Alarmas)", confirmar: "Escribe saldo, pago y frecuencia.",
-      datos: { acreedor: "Electrodomésticos", descripcion: "Compra a plazos", categoriaId: "ga-electrodomesticos",
-        regla: { frecuencia: "mensual", diaMes: 15, desde: desde() }, cajaId: "reset-alarmas", cuentaId: "mercado-pago" } },
+    { etiqueta: "Préstamo", confirmar: "Escribe a quién le debes, cuánto falta, el pago y cada cuándo.",
+      datos: { acreedor: "Préstamo", regla: mensual(15), cajaId: "reset-alarmas", cuentaId: "mercado-pago" } },
+    { etiqueta: "Compra a plazos", confirmar: "Escribe cuánto falta, el pago y cada cuándo.",
+      datos: { acreedor: "Compra a plazos", categoriaId: "ga-electrodomesticos", regla: mensual(15), cajaId: "reset-alarmas", cuentaId: "mercado-pago" } },
   ],
   presupuesto: [
-    { etiqueta: "Sueldo personal semanal · $3,500 vs $4,021 (déficit $521)", confirmar: "",
-      datos: { nombre: "Sueldo personal semanal", periodo: "semanal", cajaId: "sueldo-personal", ingresoCentavos: 350000,
-        lineas: [{ categoriaId: "ga-casa", montoCentavos: 250000 }, { categoriaId: "ga-entretenimiento", montoCentavos: 83100 }, { categoriaId: "ga-comida", montoCentavos: 69000 }],
+    { etiqueta: "Ejemplo: presupuesto semanal de $3,000", confirmar: "Los montos son de ejemplo: cámbialos por los tuyos.",
+      datos: { nombre: "Presupuesto semanal", periodo: "semanal", cajaId: "sueldo-personal", ingresoCentavos: 300000,
+        lineas: [{ categoriaId: "ga-casa", montoCentavos: 200000 }, { categoriaId: "ga-entretenimiento", montoCentavos: 80500 }, { categoriaId: "ga-comida", montoCentavos: 59700 }],
         coberturas: [] } },
   ],
 };

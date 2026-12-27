@@ -154,6 +154,18 @@ export function planMsi({ montoCentavos, meses, credito, fechaCompra, pagadas = 
   };
 }
 
+/**
+ * Calendario de una compra a meses al corregir los días de su tarjeta. Sin mensualidades pagadas en la app
+ * se calcula de nuevo desde la compra; con pagos, cada una se queda en su mes y solo cambia el día.
+ */
+export function reglaConNuevosDias(deuda, credito, tienePagos) {
+  const dia = Number(credito.diaLimite);
+  const desde = !tienePagos && deuda.fechaCompra
+    ? sumarMeses(mesDe(primeraMensualidad(credito, deuda.fechaCompra)), previasMsi(deuda))
+    : mesDe(deuda.regla.desde);
+  return { ...deuda.regla, diaMes: dia, desde: fechaConDia(desde, dia) };
+}
+
 /** La deuda (colección deudas) que representa una compra a meses. */
 export function deudaDeMsi(x, tarjeta, { cuentaPagoId, categoriaId }) {
   return {

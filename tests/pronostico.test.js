@@ -50,10 +50,10 @@ test("pronóstico: consejo según prioridad", () => {
 
 test("pronóstico: consejo de tarjeta de crédito (vencida primero; por pagar solo si faltan 3 días o menos)", () => {
   const HOY = "2026-10-07";
-  const t = (x) => ({ nombre: "Liverpool", estado: "por-pagar", paraNoGenerarIntereses: 345000, fechaLimite: "2026-10-09", dias: 2, ...x });
+  const t = (x) => ({ nombre: "Tienda Norte", estado: "por-pagar", paraNoGenerarIntereses: 345000, fechaLimite: "2026-10-09", dias: 2, ...x });
   const error = [{ nivel: "error", titulo: "X", detalle: "d" }];
   const c = consejo({ balance: { fijos: [] }, hallazgos: error, hoy: HOY, tarjetas: [t()] });
-  assert.eq([c.titulo, c.texto, c.accion.tipo], ["Paga tu tarjeta Liverpool", "Vence el viernes: paga $3,450.00 para no generar intereses.", "ver-tarjetas"]);
+  assert.eq([c.titulo, c.texto, c.accion.tipo], ["Paga tu tarjeta Tienda Norte", "Vence el viernes: paga $3,450.00 para no generar intereses.", "ver-tarjetas"]);
   const v = consejo({ balance: { fijos: [] }, hoy: HOY, tarjetas: [t(), t({ nombre: "Nu", estado: "vencida", fechaLimite: "2026-10-01", dias: -6 })] });
   assert.eq([v.titulo, v.texto], ["Tu tarjeta Nu está vencida", "Venció el 1 oct 2026. Paga $3,450.00 cuanto antes para no pagar intereses."]);
   // Con más de 3 días o ya pagada, no estorba.
@@ -66,7 +66,7 @@ test("pronóstico: con el aviso «Por pagar» en pantalla, el consejo solo dice 
   const HOY = "2026-10-07";
   const dia = (fecha, saldo, eventos = []) => ({ fecha, saldo, entradas: 0, salidas: 0, eventos });
   const vencido = { nombre: "Hipoteca", estado: "Vencido" };
-  const tarjeta = { nombre: "Cimaco", estado: "vencida", paraNoGenerarIntereses: 289227, fechaLimite: "2026-10-03", dias: -4 };
+  const tarjeta = { nombre: "Tienda Sur", estado: "vencida", paraNoGenerarIntereses: 300050, fechaLimite: "2026-10-03", dias: -4 };
   const grande = [dia("2026-10-07", 9000), dia("2026-10-09", 7000, [{ nombre: "Renta", clase: "obligacion", monto: 2300 }])];
   assert.eq(consejo({ balance: { fijos: [vencido] }, pronostico: grande, tarjetas: [tarjeta], hoy: HOY, omitirPagos: true }), null);
   const error = [{ nivel: "error", titulo: "X tiene saldo negativo", detalle: "d" }];

@@ -10,7 +10,8 @@
 // nueva. tests/ verifica que CORE_ASSETS incluya todos los .js.
 // ============================================================
 
-const CACHE_VERSION = "finanzas-reset-v2.0.2";
+const PREFIJO = "finanzas-reset-";
+const CACHE_VERSION = "finanzas-reset-v2.1.2";
 const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/10.12.2";
 
 const CORE_ASSETS = [
@@ -29,12 +30,14 @@ const CORE_ASSETS = [
   "./assets/favicon-16.png",
   "./assets/favicon-32.png",
   "./js/app.js",
+  "./js/arranque.js",
   "./js/firebase-config.js",
   "./js/router.js",
   "./js/core/auth.js",
   "./js/core/dates.js",
   "./js/core/dom.js",
   "./js/core/errors.js",
+  "./js/core/fallos.js",
   "./js/core/money.js",
   "./js/core/paginacion.js",
   "./js/core/state.js",
@@ -141,8 +144,9 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
+    // Solo las versiones viejas de ESTA app: en code-reset.github.io las cachés se comparten con las demás apps.
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith(PREFIJO) && k !== CACHE_VERSION).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -154,6 +158,11 @@ self.addEventListener("message", (event) => {
   }
 });
 
+/** Busca solo en la caché de esta versión (no en las de otras apps del mismo sitio). */
+const enCache = (req, opciones) => caches.open(CACHE_VERSION).then((cache) => cache.match(req, opciones));
+
+const RAIZ = new URL("./", self.location.href).pathname;
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -163,16 +172,17 @@ self.addEventListener("fetch", (event) => {
   // El SDK de Firebase solo desde la versión fijada (el resto de gstatic no se toca).
   if (url.host === "www.gstatic.com" && !url.pathname.startsWith("/firebasejs/")) return;
 
-  // Navegación (abrir la app / recargar): index.html desde caché si no hay red.
+  // Abrir la app: index.html desde la caché, como todo lo demás. Antes se pedía primero a la red: con señal
+  // débil la app se quedaba en blanco esperando, y podía mezclar el index nuevo con los archivos de antes.
   if (req.mode === "navigate") {
-    event.respondWith(
-      fetch(req).catch(() => caches.match("./index.html"))
-    );
+    const esLaApp = url.host === self.location.host && [RAIZ, `${RAIZ}index.html`].includes(url.pathname);
+    const deRed = () => fetch(req).catch(() => enCache("./index.html").then((r) => r || Response.error()));
+    event.respondWith(esLaApp ? enCache("./index.html").then((r) => r || deRed()) : deRed());
     return;
   }
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: url.host === self.location.host }).then((cached) => {
+    enCache(req, { ignoreSearch: url.host === self.location.host }).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((resp) => {
         // Guardar en caché lo que llegue después (fuentes, librerías bajo demanda).

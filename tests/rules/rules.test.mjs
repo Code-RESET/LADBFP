@@ -25,12 +25,12 @@ const INTRUSO = "intruso";
 const ahora = Date.now();
 
 const movBase = {
-  tipo: "gasto", fecha: "2026-10-01", mes: "2026-10", montoCentavos: 69000,
+  tipo: "gasto", fecha: "2026-10-01", mes: "2026-10", montoCentavos: 59700,
   cajaId: "sueldo-personal", cuentaId: "nu", categoriaId: "ga-comida",
   cajaIds: ["sueldo-personal"], cuentaIds: ["nu"], nota: "", estado: "activo", ts: ahora, origen: "manual",
 };
 const transferencia = {
-  tipo: "transferencia", fecha: "2026-10-01", mes: "2026-10", montoCentavos: 350000,
+  tipo: "transferencia", fecha: "2026-10-01", mes: "2026-10", montoCentavos: 300000,
   cajaId: "hd-credit", cuentaId: "bbva-hd", cajaDestinoId: "sueldo-personal", cuentaDestinoId: "nu",
   cajaIds: ["hd-credit", "sueldo-personal"], cuentaIds: ["bbva-hd", "nu"], nota: "", estado: "activo", ts: ahora,
 };
@@ -87,7 +87,7 @@ await prueba("batch: movimiento + historial + agregado con increment()", async (
   const b = writeBatch(f);
   b.set(doc(f, ruta(ANGEL, "movimientos/b1")), movBase);
   b.set(doc(f, ruta(ANGEL, "movimientos/b1/historial/h1")), { accion: "crear", cambios: {}, ts: ahora });
-  b.set(doc(f, ruta(ANGEL, "agregados/2026-10")), { mes: "2026-10", n: increment(1), porCaja: { "sueldo-personal": { gas: increment(69000), n: increment(1) } } }, { merge: true });
+  b.set(doc(f, ruta(ANGEL, "agregados/2026-10")), { mes: "2026-10", n: increment(1), porCaja: { "sueldo-personal": { gas: increment(59700), n: increment(1) } } }, { merge: true });
   await assertSucceeds(b.commit());
 });
 
@@ -99,7 +99,7 @@ await rechaza("movimiento sin caja", (({ cajaId, ...r }) => r)(movBase));
 await rechaza("monto cero", { ...movBase, montoCentavos: 0 });
 await rechaza("monto negativo", { ...movBase, montoCentavos: -100 });
 await rechaza("monto decimal (no centavos)", { ...movBase, montoCentavos: 690.5 });
-await rechaza("monto como texto", { ...movBase, montoCentavos: "69000" });
+await rechaza("monto como texto", { ...movBase, montoCentavos: "59700" });
 await rechaza("tipo inventado", { ...movBase, tipo: "regalo" });
 await rechaza("fecha inválida", { ...movBase, fecha: "01/10/2026" });
 await rechaza("mes incoherente con la fecha", { ...movBase, mes: "2026-11" });
@@ -144,16 +144,17 @@ await prueba("perfil: solo config", () =>
 
 // ---------- Fase 2: plan ----------
 const regla = { frecuencia: "mensual", diaMes: 15, desde: "2026-10-01" };
-const obligacion = { nombre: "Trabajadora", montoCentavos: 800000, variable: true, minimoCentavos: 320000, maximoCentavos: 800000,
+const obligacion = { nombre: "Ayudante", montoCentavos: 800000, variable: true, minimoCentavos: 400000, maximoCentavos: 800000,
   regla, cajaId: "reset-alarmas", cuentaId: "mercado-pago", categoriaId: "ga-negocio", activa: true };
-const deudaOk = { acreedor: "Dra. Marcela", saldoInicialCentavos: 3000000, pagoCentavos: 600000, regla,
+const deudaOk = { acreedor: "Préstamo Uno", saldoInicialCentavos: 3000000, pagoCentavos: 600000, regla,
   cajaId: "reset-alarmas", cuentaId: "mercado-pago", categoriaId: "ga-deudas", activa: true };
-const recurrente = { nombre: "Sueldo", tipo: "transferencia", montoCentavos: 350000, regla: { frecuencia: "semanal", diaSemana: 5, desde: "2026-10-01" },
+const recurrente = { nombre: "Sueldo", tipo: "transferencia", montoCentavos: 300000, regla: { frecuencia: "semanal", diaSemana: 5, desde: "2026-10-01" },
   cajaId: "hd-credit", cuentaId: "bbva-hd", cajaDestinoId: "sueldo-personal", cuentaDestinoId: "nu", activa: true };
-const presupuesto = { nombre: "Sueldo semanal", periodo: "semanal", cajaId: "sueldo-personal", ingresoCentavos: 350000,
-  lineas: [{ categoriaId: "ga-casa", montoCentavos: 250000 }], coberturas: [], activa: true };
+const presupuesto = { nombre: "Sueldo semanal", periodo: "semanal", cajaId: "sueldo-personal", ingresoCentavos: 300000,
+  lineas: [{ categoriaId: "ga-casa", montoCentavos: 200000 }], coberturas: [], activa: true };
 
 await prueba("obligación válida", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/o1")), obligacion)));
+await prueba("obligación con el monto de antes dentro de la regla (v2.1.2)", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/oa")), { ...obligacion, regla: { ...obligacion.regla, antes: [{ hasta: "2026-11-30", montoCentavos: 10000 }] } })));
 await prueba("rechaza: obligación sin caja", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/o2")), (({ cajaId, ...r }) => r)(obligacion))));
 await prueba("rechaza: obligación con frecuencia inválida", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/o3")), { ...obligacion, regla: { frecuencia: "diaria", desde: "2026-10-01" } })));
 await prueba("deuda válida", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "deudas/d1")), deudaOk)));
@@ -183,12 +184,12 @@ await prueba("rechaza: forma de pago demasiado larga", () => assertFails(setDoc(
 await prueba("gasto fijo con forma de pago y nota permitido", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "obligaciones/fp")), { ...obligacion, formaPago: "Tarjeta", nota: "BBVA" })));
 
 // ---------- Fase 3: metas de ahorro ----------
-const meta = { nombre: "Remodelación", objetivoCentavos: 30000000, aportacionCentavos: 2000000,
+const meta = { nombre: "Enganche de casa", objetivoCentavos: 45000000, aportacionCentavos: 3000000,
   regla: { frecuencia: "mensual", diaMes: 1, desde: "2026-11-01" }, cajaOrigenId: "hd-credit", cajaAhorroId: "ahorro-casa", activa: true };
 await prueba("meta válida", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "metas/m1")), meta)));
 await prueba("rechaza: meta sin caja de origen", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "metas/m2")), (({ cajaOrigenId, ...r }) => r)(meta))));
 await prueba("rechaza: meta que se guarda en la misma caja de origen", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "metas/m3")), { ...meta, cajaAhorroId: "hd-credit" })));
-await prueba("rechaza: aportación mayor que la meta", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "metas/m4")), { ...meta, aportacionCentavos: 40000000 })));
+await prueba("rechaza: aportación mayor que la meta", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "metas/m4")), { ...meta, aportacionCentavos: 45000001 })));
 await prueba("rechaza: meta con campos extra", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "metas/m5")), { ...meta, esAdmin: true })));
 await prueba("otro usuario NO puede leer ni escribir metas", async () => {
   await assertFails(getDoc(doc(db(INTRUSO), ruta(ANGEL, "metas/m1"))));
@@ -202,10 +203,10 @@ await prueba("retiro de meta (transferencia con metaId sin periodo) permitido", 
 await prueba("rechaza: gasto que dice ser aportación a meta", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "movimientos/am3")), { ...movBase, metaId: "m1" })));
 await prueba("rechaza: periodo de meta sin metaId", () => assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "movimientos/am4")), { ...transferencia, metaPeriodo: "2026-11-01" })));
 await prueba("agregado con vínculo de meta permitido", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "agregados/2026-11")),
-  { mes: "2026-11", porVinculo: { "m:m1__2026-11-01": increment(2000000) } }, { merge: true })));
+  { mes: "2026-11", porVinculo: { "m:m1__2026-11-01": increment(3000000) } }, { merge: true })));
 
 // ---------- v1.9: tarjetas de crédito y compras a meses ----------
-const tarjeta = { nombre: "Liverpool", institucion: "Liverpool", tipo: "credito", activa: true, orden: 5,
+const tarjeta = { nombre: "Tienda Norte", institucion: "Tienda Norte", tipo: "credito", activa: true, orden: 5,
   credito: { limiteCentavos: 3000000, diaCorte: 15, diaLimite: 5 } };
 await prueba("tarjeta de crédito válida (con y sin límite)", async () => {
   await assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "cuentas/liv")), tarjeta));
@@ -219,7 +220,7 @@ await prueba("rechaza: tarjeta con campos extra en credito o límite negativo", 
   await assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "cuentas/t4")), { ...tarjeta, credito: { ...tarjeta.credito, tasa: 60 } }));
   await assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "cuentas/t5")), { ...tarjeta, credito: { ...tarjeta.credito, limiteCentavos: -1 } }));
 });
-const msi = { ...deudaOk, acreedor: "Liverpool", descripcion: "TV", saldoInicialCentavos: 1200000, pagoCentavos: 100000,
+const msi = { ...deudaOk, acreedor: "Tienda Norte", descripcion: "TV", saldoInicialCentavos: 1200000, pagoCentavos: 100000,
   regla: { frecuencia: "mensual", diaMes: 5, desde: "2026-12-05" }, cuentaId: "bbva-hd", tarjetaId: "liv", meses: 12, fechaCompra: "2026-10-20" };
 await prueba("compra a meses válida (deuda con tarjetaId, meses y fecha de compra)", () => assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "deudas/tv")), msi)));
 await prueba("rechaza: compra a 1 mes o a 60 meses", async () => {
@@ -230,7 +231,7 @@ await prueba("rechaza: compra a meses con fecha inválida", () => assertFails(se
 await prueba("compra con tarjeta (gasto en la cuenta de la tarjeta) y pago de la tarjeta (transferencia a la misma caja) permitidos", async () => {
   await assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "movimientos/tc1")), { ...movBase, cuentaId: "liv", cuentaIds: ["liv"] }));
   await assertSucceeds(setDoc(doc(db(ANGEL), ruta(ANGEL, "movimientos/tc2")), { ...transferencia, cajaDestinoId: "hd-credit", cuentaDestinoId: "liv",
-    cajaIds: ["hd-credit"], cuentaIds: ["bbva-hd", "liv"], nota: "Pago tarjeta Liverpool" }));
+    cajaIds: ["hd-credit"], cuentaIds: ["bbva-hd", "liv"], nota: "Pago tarjeta Tienda Norte" }));
 });
 await prueba("pago de la tarjeta en un solo batch (mensualidad + transferencias + agregados) permitido", async () => {
   const f = db(ANGEL);

@@ -1,7 +1,7 @@
 // ============================================================
 // tests/e2e/avisos.e2e.mjs — v1.11.0: aviso grande «Por pagar».
 // Dev: emuladores + servidor local (ver e2e.mjs).
-//   Un gasto fijo vencido ayer, una tarjeta tipo Cimaco (corte y
+//   Un gasto fijo vencido ayer, una tarjeta tipo Tienda Sur (corte y
 //   pago el mismo día) que no se pagó, algo que vence en 2 días y
 //   algo en 6: el aviso grande en rojo hasta arriba de Mi mes, el
 //   globo «⚠ N por pagar» en todas las pantallas, «Ya lo pagué»,
@@ -28,7 +28,7 @@ const HOY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City" }
 const dia = (f) => Number(f.slice(8));
 const primeroDe = (f) => `${f.slice(0, 7)}-01`;
 
-// Tarjeta como Cimaco: corte y pago el mismo día (hace 2 días); la compra fue antes del corte anterior y no se pagó.
+// Tarjeta como Tienda Sur: corte y pago el mismo día (hace 2 días); la compra fue antes del corte anterior y no se pagó.
 const CREDITO = { limiteCentavos: 2500000, diaCorte: dia(sumarDias(HOY, -2)), diaLimite: dia(sumarDias(HOY, -2)) };
 const CORTE_PREVIO = corteAnterior(CREDITO, sumarDias(corteAnterior(CREDITO, HOY), -1));
 const VENCIO = fechaLimiteDe(CORTE_PREVIO, CREDITO);
@@ -59,7 +59,7 @@ const renglones = () => page.locator(".por-pagar__item").evaluateAll((els) => el
 await page.goto(URL_APP);
 await page.fill("#login-email", "avisos@code-reset.mx"); await page.fill("#login-password", "secreto123"); await page.click("#login-btn");
 
-await paso("preparación: Luz venció ayer, Internet vence en 2 días, Colegiatura en 6 y Cimaco sin pagar", async () => {
+await paso("preparación: Luz venció ayer, Internet vence en 2 días, Curso en 6 y Tienda Sur sin pagar", async () => {
   await page.click('[data-accion="sembrar"]', { timeout: 15000 });
   await page.waitForSelector(".form-saldos");
   await page.waitForFunction(() => document.querySelectorAll(".form-saldos select option").length > 5);
@@ -68,7 +68,7 @@ await paso("preparación: Luz venció ayer, Internet vence en 2 días, Colegiatu
   await page.waitForSelector(".hero");
   esperar(!(await page.locator(".por-pagar").count()), "sin pagos pendientes no hay aviso");
   esperar(await page.locator("#aviso-pagos").isHidden(), "sin pagos pendientes no hay globo");
-  const fijos = [["luz", "Luz", sumarDias(HOY, -1), 85000], ["internet", "Internet", sumarDias(HOY, 2), 59900], ["cole", "Colegiatura", sumarDias(HOY, 6), 350000]];
+  const fijos = [["luz", "Luz", sumarDias(HOY, -1), 85000], ["internet", "Internet", sumarDias(HOY, 2), 59900], ["cole", "Curso", sumarDias(HOY, 6), 350000]];
   await page.evaluate(async ({ fijos, credito, compra }) => {
     const { getState } = await import("/js/core/state.js");
     const { obligacionesRepo } = await import("/js/data/planRepo.js");
@@ -79,8 +79,8 @@ await paso("preparación: Luz venció ayer, Internet vence en 2 días, Colegiatu
       obligacionesRepo.guardar(uid, { id, nombre, montoCentavos: monto, variable: false, regla: { frecuencia: "mensual", diaMes: Number(fecha.slice(8)), desde: `${fecha.slice(0, 7)}-01` },
         cajaId: "sueldo-personal", cuentaId: "nu", categoriaId: "ga-servicios", activa: true });
     }
-    cuentasRepo.guardar(uid, { id: "cimaco", nombre: "Cimaco", institucion: "Cimaco", tipo: "credito", credito, activa: true, orden: 9 });
-    movimientosRepo.crear(uid, { tipo: "gasto", fecha: compra, montoCentavos: 289227, cajaId: "sueldo-personal", cuentaId: "cimaco", categoriaId: "ga-casa", nota: "Compras Cimaco" });
+    cuentasRepo.guardar(uid, { id: "sur", nombre: "Tienda Sur", institucion: "Tienda Sur", tipo: "credito", credito, activa: true, orden: 9 });
+    movimientosRepo.crear(uid, { tipo: "gasto", fecha: compra, montoCentavos: 300050, cajaId: "sueldo-personal", cuentaId: "sur", categoriaId: "ga-casa", nota: "Compras Tienda Sur" });
   }, { fijos: fijos.map(([id, n, f, m]) => [id, n, f, m]), credito: CREDITO, compra: COMPRA });
   void primeroDe;
 });
@@ -93,12 +93,12 @@ await paso("Mi mes: aviso ROJO hasta arriba con lo vencido primero, luego lo que
   esperar((await texto(".por-pagar__titulo")) === "¡Tienes 2 pagos vencidos!", await texto(".por-pagar__titulo"));
   const r = await renglones();
   esperar(r.length === 4, r.join(" | "));
-  esperar(r[0].startsWith("Tarjeta Cimaco") && r[0].includes("$2,892.27") && r[0].includes("Pagar"), r[0]);
+  esperar(r[0].startsWith("Tarjeta Tienda Sur") && r[0].includes("$3,000.50") && r[0].includes("Pagar"), r[0]);
   esperar(r[0].toLowerCase().includes(VENCIO === sumarDias(HOY, -1) ? "se venció ayer" : "se venció hace"), r[0]);
   esperar(r[1].startsWith("Luz") && r[1].toLowerCase().includes("se venció ayer") && r[1].includes("$850.00") && r[1].includes("Ya lo pagué"), r[1]);
   esperar(r[2].startsWith("Internet") && r[2].includes("$599.00"), r[2]);
-  esperar(r[3].startsWith("Colegiatura") && r[3].includes("$3,500.00"), r[3]);
-  esperar((await texto(".por-pagar__sub")).includes("4 pagos · $7,841.27 en total"), await texto(".por-pagar__sub"));
+  esperar(r[3].startsWith("Curso") && r[3].includes("$3,500.00"), r[3]);
+  esperar((await texto(".por-pagar__sub")).includes("4 pagos · $7,949.50 en total"), await texto(".por-pagar__sub"));
   // El consejo ya no repite los pagos.
   esperar(!(await page.locator(".consejo").filter({ hasText: /vencid|Paga tu tarjeta/ }).count()), "el consejo no debe repetir los pagos");
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -125,16 +125,16 @@ await paso("«Ya lo pagué» en Luz: se marca ☑ y sale del aviso", async () =>
   await page.waitForFunction(() => document.querySelector("#aviso-pagos")?.textContent === "⚠ 2 por pagar");
 });
 
-await paso("«Pagar» Cimaco: se paga lo vencido y el aviso pasa a naranja (solo lo que viene)", async () => {
-  await page.locator('.por-pagar__item:has-text("Cimaco") .por-pagar__boton').click();
+await paso("«Pagar» Tienda Sur: se paga lo vencido y el aviso pasa a naranja (solo lo que viene)", async () => {
+  await page.locator('.por-pagar__item:has-text("Tienda Sur") .por-pagar__boton').click();
   await hojaLista();
-  esperar((await texto(".capa__titulo")) === "Pagar Cimaco", await texto(".capa__titulo"));
-  esperar((await page.locator('.capa input[name="monto"]').inputValue()) === "2892.27", "monto sugerido");
+  esperar((await texto(".capa__titulo")) === "Pagar Tienda Sur", await texto(".capa__titulo"));
+  esperar((await page.locator('.capa input[name="monto"]').inputValue()) === "3000.50", "monto sugerido");
   esperar((await texto(".capa")).includes("Venció el"), await texto(".capa"));
   await page.click('.capa .chip:has(input[name="bancoId"]):has-text("Nu")');
   await page.click('.capa button[type="submit"]');
   await sinHojas();
-  await page.waitForFunction(() => ![...document.querySelectorAll(".por-pagar__item")].some((e) => e.innerText.includes("Cimaco")));
+  await page.waitForFunction(() => ![...document.querySelectorAll(".por-pagar__item")].some((e) => e.innerText.includes("Tienda Sur")));
   await page.waitForSelector(".por-pagar.por-pagar--naranja");
   esperar((await texto(".por-pagar__titulo")) === "Se viene un pago", await texto(".por-pagar__titulo"));
   await page.waitForFunction(() => document.querySelector("#aviso-pagos")?.textContent === "⚠ 1 por pagar");
@@ -149,7 +149,7 @@ await paso("«Que mi teléfono me avise»: archivo de calendario con cada pago y
   await descarga.saveAs(ruta);
   const ics = readFileSync(ruta, "utf8").replace(/\r\n /g, "");
   esperar(ics.startsWith("BEGIN:VCALENDAR") && ics.trim().endsWith("END:VCALENDAR"), "formato");
-  for (const t of ["SUMMARY:💸 Pagar Luz · $850.00", "SUMMARY:💸 Pagar Internet · $599.00", "SUMMARY:💸 Pagar Colegiatura · $3\\,500.00", "SUMMARY:💳 Pagar tarjeta Cimaco"]) {
+  for (const t of ["SUMMARY:💸 Pagar Luz · $850.00", "SUMMARY:💸 Pagar Internet · $599.00", "SUMMARY:💸 Pagar Curso · $3\\,500.00", "SUMMARY:💳 Pagar tarjeta Tienda Sur"]) {
     esperar(ics.includes(t), `falta ${t}`);
   }
   esperar((ics.match(/BEGIN:VEVENT/g) || []).length === 4 && (ics.match(/TRIGGER:-PT15H/g) || []).length === 4 && (ics.match(/TRIGGER:PT9H/g) || []).length === 4, "4 eventos con 2 alarmas");

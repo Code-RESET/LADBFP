@@ -12,19 +12,19 @@ function agregadosDe(movs, ag = {}) {
 }
 
 const HOY = "2026-11-02";
-// El caso de Angel: «Alarmas RST» (vieja, desactivada) tiene la deuda de la tarjeta y el pago que salió de Mercado Pago;
+// Caso real, con montos ficticios: «Alarmas RST» (vieja, desactivada) tiene la deuda de la tarjeta y el pago que salió de Mercado Pago;
 // «Alarmas REST» tiene el dinero de Mercado Pago.
-const movsAngel = [
-  { tipo: "apertura", fecha: "2026-10-20", montoCentavos: 977946, cajaId: "rest", cuentaId: "mp" },
-  { tipo: "gasto", fecha: "2026-10-25", montoCentavos: 1083371, cajaId: "rst", cuentaId: "azul", categoriaId: "ga-casa" },
-  { tipo: "transferencia", fecha: "2026-11-01", montoCentavos: 819062, cajaId: "rst", cuentaId: "mp", cajaDestinoId: "rst", cuentaDestinoId: "azul" },
+const movsDosCajas = [
+  { tipo: "apertura", fecha: "2026-10-20", montoCentavos: 1012040, cajaId: "rest", cuentaId: "mp" },
+  { tipo: "gasto", fecha: "2026-10-25", montoCentavos: 1050090, cajaId: "rst", cuentaId: "azul", categoriaId: "ga-casa" },
+  { tipo: "transferencia", fecha: "2026-11-01", montoCentavos: 800030, cajaId: "rst", cuentaId: "mp", cajaDestinoId: "rst", cuentaDestinoId: "azul" },
   { tipo: "apertura", fecha: "2026-10-01", montoCentavos: 500000, cajaId: "rst", cuentaId: "bbva" },
 ];
 
 test("juntar: lo de la caja vieja pasa a la otra (dinero, negativo y deuda de tarjeta) sin cambiar ningún banco", () => {
-  const ag = agregadosDe(movsAngel);
-  assert.eq(saldosPor(ag, "porCuenta").mp, 158884); // Mercado Pago tiene $1,588.84 (bien)
-  assert.eq([saldosPor(ag, "porCaja").rest, saldosPor(ag, "porCaja").rst], [977946, -583371]);
+  const ag = agregadosDe(movsDosCajas);
+  assert.eq(saldosPor(ag, "porCuenta").mp, 212010); // Mercado Pago tiene $2,120.10 (bien)
+  assert.eq([saldosPor(ag, "porCaja").rest, saldosPor(ag, "porCaja").rst], [1012040, -550090]);
   const movs = movimientosParaJuntar({ agregados: ag, deId: "rst", aId: "rest", fecha: HOY, nota: "Juntar" });
   assert.eq(movs.length, 3);
   assert.ok(movs.every((m) => validarMovimiento(m).ok && m.cuentaId === m.cuentaDestinoId), "transferencias dentro de la misma cuenta");
@@ -33,8 +33,8 @@ test("juntar: lo de la caja vieja pasa a la otra (dinero, negativo y deuda de ta
   assert.eq(saldosPor(ag2, "porCuenta"), saldosPor(ag, "porCuenta"));
   assert.eq(patrimonio(ag2), patrimonio(ag));
   const rest = Object.fromEntries(desgloseCaja(ag2, "rest").map((d) => [d.cuentaId, d.saldo]));
-  assert.eq(rest, { mp: 158884, azul: -264309, bbva: 500000 });
-  assert.eq(saldosPor(ag2, "porCaja").rest, 394575);
+  assert.eq(rest, { mp: 212010, azul: -250060, bbva: 500000 });
+  assert.eq(saldosPor(ag2, "porCaja").rest, 461950);
   // No cuenta como pago de la tarjeta.
   assert.eq(movs.map((m) => efectoEnCuenta(construirMovimiento(m), "azul")), [0, 0, 0]);
 });
@@ -44,7 +44,7 @@ test("juntar: lo que usa la caja vieja pasa a la otra (con el banco de la otra; 
     { id: "azul", tipo: "credito", cajaPredeterminadaId: "rst" }, { id: "nu", tipo: "debito", cajaPredeterminadaId: "personal" }];
   const r = cambiosParaJuntar({
     deId: "rst", aId: "rest", bancoDeA: "mp", cuentas,
-    obligaciones: [{ id: "o1", nombre: "Dra. Marcela", cajaId: "rst", cuentaId: "bbva" }, { id: "o2", nombre: "Netflix", cajaId: "rst", cuentaId: "azul" },
+    obligaciones: [{ id: "o1", nombre: "Préstamo Uno", cajaId: "rst", cuentaId: "bbva" }, { id: "o2", nombre: "Netflix", cajaId: "rst", cuentaId: "azul" },
       { id: "o3", nombre: "Luz", cajaId: "personal", cuentaId: "nu" }],
     deudas: [{ id: "d1", acreedor: "TV", cajaId: "rst", cuentaId: "bbva", tarjetaId: "azul" }],
     recurrentes: [{ id: "r1", nombre: "Cobranza", tipo: "ingreso", cajaId: "rst", cuentaId: "bbva" },
@@ -70,20 +70,20 @@ test("juntar: lo que usa la caja vieja pasa a la otra (con el banco de la otra; 
 test("juntar: sugiere la caja de nombre parecido", () => {
   const cajas = [{ id: "efe", nombre: "EFECTIVO-" }, { id: "rest", nombre: "Alarmas REST" }, { id: "hd", nombre: "HD Crédit" }, { id: "off", nombre: "Alarmas", activa: false }];
   assert.eq(cajaParecida({ id: "rst", nombre: "Alarmas RST" }, cajas), "rest");
-  assert.eq(cajaParecida({ id: "inv", nombre: "Inversión HD credit" }, cajas), "hd");
+  assert.eq(cajaParecida({ id: "inv", nombre: "HD Crédit viejo" }, cajas), "hd");
   assert.eq(cajaParecida({ id: "g", nombre: "Gasolina" }, cajas), "");
 });
 
 test("diagnóstico: caja desactivada que no quedó en $0 → juntarla con otra", () => {
-  const ag = agregadosDe(movsAngel);
+  const ag = agregadosDe(movsDosCajas);
   const base = {
     cajas: [{ id: "rest", nombre: "Alarmas REST", tipo: "operativa", cuentaPredeterminadaId: "mp" }, { id: "rst", nombre: "Alarmas RST", activa: false, cuentaPredeterminadaId: "bbva" }],
     cuentas: [{ id: "mp", nombre: "Mercado Pago", tipo: "monedero" }, { id: "bbva", nombre: "BBVA", tipo: "debito" }, { id: "azul", nombre: "Azul", tipo: "credito", credito: { diaCorte: 3, diaLimite: 23 } }],
     agregados: ag, perfil: { config: { ultimoRespaldo: HOY } }, hoy: HOY,
   };
   const h = diagnosticar(base).filter((x) => x.titulo.includes("Alarmas RST"));
-  assert.eq(h.map((x) => [x.nivel, x.titulo, x.ruta]), [["error", "«Alarmas RST» está desactivada pero tiene -$5,833.71", "cajas"]]);
-  assert.ok(h[0].detalle.startsWith("Mercado Pago -$8,190.62, BBVA $5,000.00, Azul -$2,643.09") && h[0].detalle.includes("Juntar con otra caja"), h[0].detalle);
+  assert.eq(h.map((x) => [x.nivel, x.titulo, x.ruta]), [["error", "«Alarmas RST» está desactivada pero tiene -$5,500.90", "cajas"]]);
+  assert.ok(h[0].detalle.startsWith("Mercado Pago -$8,000.30, BBVA $5,000.00, Azul -$2,500.60") && h[0].detalle.includes("Juntar con otra caja"), h[0].detalle);
   // Después de juntar, ya no sale.
   const ag2 = agregadosDe(movimientosParaJuntar({ agregados: ag, deId: "rst", aId: "rest", fecha: HOY }), structuredClone(ag));
   assert.eq(diagnosticar({ ...base, agregados: ag2 }).filter((x) => x.titulo.includes("Alarmas RST")), []);

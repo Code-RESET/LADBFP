@@ -18,13 +18,15 @@ const formatter = new Intl.NumberFormat("es-MX", {
 /**
  * Convierte texto del usuario a centavos.
  * Acepta "3500", "3,500", "$3,500.5", "3500.05". Devuelve null si no es válido.
- * Solo admite punto decimal (formato mexicano) y máximo 2 decimales.
+ * Solo admite punto decimal (formato mexicano) y máximo 2 decimales. La coma
+ * separa miles de tres en tres: "3500,50" no es válido (antes daba $350,050).
  */
 export function parseMonto(texto) {
   if (typeof texto === "number") texto = String(texto);
   if (typeof texto !== "string") return null;
-  const limpio = texto.replace(/[\s$]/g, "").replace(/,/g, "");
-  if (!/^\d+(\.\d{0,2})?$/.test(limpio)) return null;
+  const sinSigno = texto.replace(/[\s$]/g, "");
+  if (!/^(\d+|\d{1,3}(,\d{3})+)(\.\d{0,2})?$/.test(sinSigno)) return null;
+  const limpio = sinSigno.replace(/,/g, "");
   const [entero, dec = ""] = limpio.split(".");
   const centavos = Number(entero) * 100 + Number((dec + "00").slice(0, 2));
   return Number.isSafeInteger(centavos) ? centavos : null;

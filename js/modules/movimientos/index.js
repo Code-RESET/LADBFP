@@ -109,24 +109,33 @@ export function render(container, ctx) {
     }));
   }
 
+  let pedido = 0; // solo cuenta la última carga: la de un filtro anterior puede llegar después
   async function cargar(n) {
     if (!paginador.puedeIr(n)) return;
+    const mio = ++pedido;
     cargando = true;
     pintar();
     try {
       const r = await paginador.pagina(n);
+      if (mio !== pedido) return;
+      if (!r.items.length && n > 1) return cargar(n - 1); // se anuló lo último de esta página
       pagina = n;
       datos = r;
       error = null;
     } catch (err) {
+      if (mio !== pedido) return;
       error = mensajeDeError(err, "No se pudieron cargar los movimientos.");
     }
     cargando = false;
     pintar();
   }
 
+  let pedidoTotal = 0;
   async function contar() {
-    total = await movimientosRepo.contar(uid, filtros, getState().agregados);
+    const mio = ++pedidoTotal;
+    const n = await movimientosRepo.contar(uid, { ...filtros }, getState().agregados);
+    if (mio !== pedidoTotal) return;
+    total = n;
     pintar();
   }
 
@@ -137,6 +146,7 @@ export function render(container, ctx) {
     });
     paginador = movimientosRepo.paginador(uid, filtros, tamano);
     datos = null;
+    error = null;
     total = null;
     pagina = 1;
     cargar(1);
@@ -164,17 +174,19 @@ export function render(container, ctx) {
     perfilRepo.guardarConfig(uid, { pageSize: tamano });
     reiniciar();
   });
+  const quitarReintentar = on(lista, "click", '[data-accion="reintentar"]', reiniciar);
   const quitarDetalle = on(lista, "click", "[data-mov]", (e, el) => {
     const m = datos?.items.find((x) => x.id === el.dataset.mov);
     if (m) abrirDetalleMovimiento(m);
   });
 
-  // Cada escritura cambia los agregados: recargar la página actual (y el total).
-  let firmaAgregados = JSON.stringify(getState().agregados);
+  // Cada escritura cambia los agregados (o al menos la revisión): recargar la página actual (y el total).
+  const firmar = (s) => JSON.stringify([s.revisionMovimientos, s.agregados]);
+  let firmaAgregados = firmar(getState());
   let timer = null;
   const cancelarState = subscribe((s) => {
     pintarFiltros();
-    const firma = JSON.stringify(s.agregados);
+    const firma = firmar(s);
     if (firma === firmaAgregados) return;
     firmaAgregados = firma;
     clearTimeout(timer);
@@ -197,5 +209,6 @@ export function render(container, ctx) {
     quitarPag();
     quitarTamano();
     quitarDetalle();
+    quitarReintentar();
   };
 }

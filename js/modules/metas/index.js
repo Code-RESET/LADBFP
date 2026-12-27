@@ -20,8 +20,8 @@ const corto = (c) => formatMonto(c).replace(/\.00$/, "");
 const mesLargo = (fecha) => (fecha ? nombreMes(fecha.slice(0, 7)) : "");
 const cadaCuando = (regla) => ({ mensual: "cada mes", quincenal: "cada quincena", semanal: "cada semana" }[regla?.frecuencia] || describirRegla(regla).toLowerCase());
 
-// Sugerencia del plan original de Angel (sección 42 del prompt maestro).
-const SUGERENCIA = { nombre: "Remodelación", objetivoCentavos: 30000000, aportacionCentavos: 2000000 };
+// Meta de ejemplo (datos ficticios: este archivo es público).
+const SUGERENCIA = { nombre: "Enganche de casa", objetivoCentavos: 45000000, aportacionCentavos: 3000000 };
 
 function lineaViabilidad(meta, v) {
   const origen = nombreCaja(meta.cajaOrigenId);

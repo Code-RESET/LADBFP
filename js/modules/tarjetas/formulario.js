@@ -14,7 +14,7 @@ import { hoy, formatFecha, nombreMes } from "../../core/dates.js";
 import { mensajeDeError } from "../../core/errors.js";
 import { getState, cajaPorId, cuentaPorId, cajasActivas, tarjetasActivas, categoriasActivas, bancosActivos, modoCuentas } from "../../core/state.js";
 import {
-  validarTarjeta, validarMsi, deudaDeMsi, planMsi, ajusteDeudaInicial, etiquetaMsi, fechaConDia, sumarMeses, MESES_MSI, cajaDeTarjeta,
+  reglaConNuevosDias, validarTarjeta, validarMsi, deudaDeMsi, planMsi, ajusteDeudaInicial, etiquetaMsi, fechaConDia, sumarMeses, MESES_MSI, cajaDeTarjeta,
 } from "../../domain/tarjetas.js";
 import { pagadoDeuda, resumenDeuda } from "../../domain/compromisos.js";
 import { categoriaSugerida } from "../../domain/mes.js";
@@ -56,7 +56,7 @@ export function abrirTarjeta(tarjeta = {}) {
     titulo: editando ? tarjeta.nombre : "Nueva tarjeta de crédito",
     contenido: html`<form class="form registro" novalidate>
       <label class="campo"><span class="campo__label">Nombre de la tarjeta</span>
-        <input name="nombre" maxlength="40" value="${tarjeta.nombre || ""}" placeholder="Ej. Liverpool, Nu, BBVA Azul" autocomplete="off" />
+        <input name="nombre" maxlength="40" value="${tarjeta.nombre || ""}" placeholder="Ej. Tienda Norte, Nu, BBVA Azul" autocomplete="off" />
         <span class="campo__error" data-error="nombre"></span></label>
 
       <div class="fila-2">
@@ -104,6 +104,8 @@ export function abrirTarjeta(tarjeta = {}) {
       if (!activar && !(await confirmar({ titulo: `¿Desactivar ${tarjeta.nombre}?`,
         mensaje: "Ya no aparecerá al registrar gastos. Lo que debes y su historial se conservan.", botonConfirmar: "Desactivar" }))) return;
       cuentasRepo.activar(uid(), tarjeta.id, activar, { onError });
+      // Modo cuentas: la tarjeta es su propia caja (mismo id): se activa, desactiva o elimina con ella.
+      if (soloCuentas && cajaPorId(tarjeta.id)) cajasRepo.activar(uid(), tarjeta.id, activar, { onError });
       capa.cerrar();
       toast(activar ? `✓ ${tarjeta.nombre} activada` : `✓ ${tarjeta.nombre} desactivada`);
     } else if (accion === "eliminar") {
@@ -115,6 +117,7 @@ export function abrirTarjeta(tarjeta = {}) {
       }
       if (!(await confirmar({ titulo: `¿Eliminar ${tarjeta.nombre}?`, mensaje: "No tiene movimientos.", botonConfirmar: "Eliminar", peligro: true }))) return;
       cuentasRepo.eliminar(uid(), tarjeta.id, { onError });
+      if (soloCuentas && cajaPorId(tarjeta.id) && !tieneMovimientos(s.agregados, "porCaja", tarjeta.id)) cajasRepo.eliminar(uid(), tarjeta.id, { onError });
       capa.cerrar();
       toast("✓ Tarjeta eliminada");
     }
@@ -142,6 +145,13 @@ export function abrirTarjeta(tarjeta = {}) {
       cajaPredeterminadaId: soloCuentas ? tarjeta.id || null : datos.cajaId,
       ...(editando ? {} : { activa: true, orden: s.cuentas.length }),
     }, { onError });
+    // Si corriges los días de la tarjeta, sus compras a meses se mueven con ella (seguían venciendo el día viejo).
+    if (editando && (tarjeta.credito?.diaCorte !== datos.diaCorte || tarjeta.credito?.diaLimite !== datos.diaLimite)) {
+      for (const d of s.deudas.filter((x) => x.tarjetaId === id && x.meses && x.regla?.frecuencia === "mensual" && !resumenDeuda(x, s.agregados, hoy()).liquidada)) {
+        const regla = reglaConNuevosDias(d, credito, pagadoDeuda(s.agregados, d.id) > 0);
+        if (regla.diaMes !== Number(d.regla.diaMes) || regla.desde !== d.regla.desde) deudasRepo.guardar(uid(), { ...d, regla }, { anterior: d, onError });
+      }
+    }
     if (soloCuentas) {
       // La tarjeta es su propia caja (mismo id): ahí queda lo que debes.
       if (!editando) cuentasRepo.guardar(uid(), { id, cajaPredeterminadaId: id }, { onError });
@@ -205,7 +215,7 @@ export function abrirCompraMsi(plan = {}) {
               value="${editando ? montoTxt(plan.saldoInicialCentavos + (plan.meses - Math.ceil(plan.saldoInicialCentavos / plan.pagoCentavos)) * plan.pagoCentavos) : ""}" /></label>
           <span class="campo__error campo__error--centro" data-error="montoCentavos"></span>
           <div class="campo"><span class="campo__label">¿A cuántos meses?</span>
-            ${segmentado("meses", MESES_MSI.map((m) => ({ valor: String(m), label: String(m) })), String(MESES_MSI.includes(meses) ? meses : 12))}
+            ${segmentado("meses", [...new Set([...MESES_MSI, meses])].sort((a, b) => a - b).map((m) => ({ valor: String(m), label: String(m) })), String(meses))}
             <span class="campo__error" data-error="meses"></span></div>
           ${tarjetas.length > 1 || !tarjetas.some((t) => t.id === tarjetaId) ? html`<div class="campo"><span class="campo__label">¿Con qué tarjeta?</span>
             <div class="chips" role="radiogroup">${tarjetas.map((t) => html`<label class="chip"><input type="radio" name="tarjetaId" value="${t.id}" ${t.id === tarjetaId ? "checked" : ""} /><span>${t.nombre}</span></label>`)}</div>

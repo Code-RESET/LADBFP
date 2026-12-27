@@ -16,6 +16,7 @@
 // ============================================================
 
 import { getState } from "../core/state.js";
+import { ErrorUsuario } from "../core/errors.js";
 import { hoy, nombreMes, mesCorto } from "../core/dates.js";
 import { reporteMes } from "../domain/reporte.js";
 import { movimientosRepo } from "../data/movimientosRepo.js";
@@ -33,8 +34,11 @@ function cargarExcelJS() {
   cargando ??= new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = EXCELJS_URL;
-    s.onload = () => (window.ExcelJS ? resolve(window.ExcelJS) : reject(new Error("No se pudo cargar el generador de Excel.")));
-    s.onerror = () => { cargando = null; reject(new Error("No se pudo descargar el generador de Excel. Revisa tu conexión (solo la primera vez).")); };
+    // Sin crossorigin la respuesta es "opaca" y el service worker no la guarda: el Excel no servía sin conexión.
+    s.crossOrigin = "anonymous";
+    const fallar = (mensaje) => { cargando = null; s.remove(); reject(new ErrorUsuario(mensaje)); };
+    s.onload = () => (window.ExcelJS ? resolve(window.ExcelJS) : fallar("No se pudo cargar el generador de Excel. Intenta de nuevo."));
+    s.onerror = () => fallar("No se pudo descargar el generador de Excel. Revisa tu conexión (solo hace falta la primera vez).");
     document.head.appendChild(s);
   });
   return cargando;

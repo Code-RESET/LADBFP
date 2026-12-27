@@ -74,6 +74,18 @@ export function proximas(regla, desde, n = 1) {
   return out;
 }
 
+/**
+ * A qué ocurrencia pertenece un pago hecho para `periodo` (la fecha que tocaba): el mismo mes, semana
+ * (lunes a domingo), quincena o año, aunque después hayas cambiado el día.
+ */
+export function claveOcurrencia(regla, periodo) {
+  switch (regla?.frecuencia) {
+    case "semanal": case "quincenal": case "mensual": return periodoDe(regla.frecuencia, periodo).inicio;
+    case "anual": return periodo.slice(0, 4);
+    default: return periodo;
+  }
+}
+
 /** Cuántas veces al mes ocurre en promedio (para comparar frecuencias). */
 export function vecesAlMes(regla) {
   switch (regla?.frecuencia) {

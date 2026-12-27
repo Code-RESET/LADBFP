@@ -124,7 +124,9 @@ export function contarDesdeAgregados(agregados, filtros = {}) {
 
 /**
  * Compara los agregados guardados contra los recalculados desde movimientos.
- * Devuelve [{ mes, dimension, id, guardado, calculado }] con cada saldo distinto.
+ * Devuelve [{ mes, dimension, id, guardado, calculado }] con cada saldo distinto. Revisa también lo que no
+ * es un saldo (categorías, pagos de gastos fijos, deudas, entradas y salidas): dos ediciones a la vez pueden
+ * dejar el saldo bien y la deuda mal, y «Revisar mis datos» decía que todo cuadraba.
  */
 export function diferenciasAgregados(guardados, calculados) {
   const meses = new Set([...Object.keys(guardados || {}), ...Object.keys(calculados || {})]);
@@ -138,7 +140,21 @@ export function diferenciasAgregados(guardados, calculados) {
         const sc = saldoDeTotales(c[id]);
         if (sg !== sc || (g[id]?.n || 0) !== (c[id]?.n || 0)) {
           difs.push({ mes, dimension: dim, id, guardado: sg, calculado: sc });
+        } else if (CAMPOS_TOTALES.some((k) => (g[id]?.[k] || 0) !== (c[id]?.[k] || 0))) {
+          // Mismo saldo, pero con entradas o salidas de más: se muestra lo que salió.
+          const salidas = (t) => (t?.gas || 0) + (t?.tout || 0) + (t?.ajS || 0);
+          difs.push({ mes, dimension: `${dim}:salidas`, id, guardado: salidas(g[id]), calculado: salidas(c[id]) });
         }
+      }
+    }
+    // El desglose caja × banco solo se reporta si lo demás de ese mes cuadra (si no, sería la misma diferencia repetida).
+    const yaHay = difs.some((x) => x.mes === mes);
+    for (const dim of ["porCategoria", "porDeuda", "porVinculo", ...(yaHay ? [] : ["porCajaCuenta"])]) {
+      const valor = (doc, id) => (dim === "porCajaCuenta" ? saldoDeTotales(doc?.[dim]?.[id]) : doc?.[dim]?.[id] || 0);
+      for (const id of new Set([...Object.keys(guardados?.[mes]?.[dim] || {}), ...Object.keys(calculados?.[mes]?.[dim] || {})])) {
+        const sg = valor(guardados?.[mes], id);
+        const sc = valor(calculados?.[mes], id);
+        if (sg !== sc) difs.push({ mes, dimension: dim, id, guardado: sg, calculado: sc });
       }
     }
   }

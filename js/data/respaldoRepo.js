@@ -12,9 +12,9 @@
 // documento y solo se omite el que falla (se cuenta).
 // ============================================================
 
-import { db, col, doc, docRef, getDoc, getDocs, writeBatch, serverTimestamp, conMarcas } from "./firestore.js";
+import { db, col, doc, docRef, getDocFromServer, getDocsFromServer, writeBatch, serverTimestamp, conMarcas } from "./firestore.js";
 import { movimientosRepo } from "./movimientosRepo.js";
-import { COLECCIONES, documentoParaGuardar, movimientoParaCrear } from "../domain/respaldo.js";
+import { COLECCIONES, documentoParaGuardar, movimientoParaCrear, configAlRestaurar } from "../domain/respaldo.js";
 import { agregadosDesdeMovimientos } from "../domain/movimientos.js";
 
 const LOTE = 400;
@@ -28,16 +28,22 @@ function escritor() {
     if (!ops.length) return;
     const actuales = ops;
     ops = [];
-    const batch = writeBatch(db);
-    actuales.forEach((op) => op(batch));
     try {
+      const batch = writeBatch(db);
+      actuales.forEach((op) => op(batch)); // un dato dañado falla aquí, no en commit()
       await batch.commit();
       hechos += actuales.length;
     } catch {
       for (const op of actuales) {
-        const uno = writeBatch(db);
-        op(uno);
-        try { await uno.commit(); hechos++; } catch { fallidos++; }
+        try {
+          const uno = writeBatch(db);
+          op(uno);
+          await uno.commit();
+          hechos++;
+        } catch (err) {
+          console.error("No se pudo restaurar un registro:", err);
+          fallidos++;
+        }
       }
     }
   }
@@ -64,7 +70,7 @@ export const respaldoRepo = {
   async leerTodo(uid, onProgreso) {
     const colecciones = {};
     for (const c of COLECCIONES) {
-      const snap = await leyendo(c, () => getDocs(col(uid, c)));
+      const snap = await leyendo(c, () => getDocsFromServer(col(uid, c)));
       colecciones[c] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     }
     const movimientos = [];
@@ -73,17 +79,17 @@ export const respaldoRepo = {
       onProgreso?.({ fase: "movimientos", n: movimientos.length });
     }));
     for (let i = 0; i < movimientos.length; i += 10) {
-      await leyendo("historial", () => Promise.all(movimientos.slice(i, i + 10).map(async (m) => { m.historial = await movimientosRepo.historial(uid, m.id); })));
+      await leyendo("historial", () => Promise.all(movimientos.slice(i, i + 10).map(async (m) => { m.historial = await movimientosRepo.historial(uid, m.id, { delServidor: true }); })));
       onProgreso?.({ fase: "historial", n: Math.min(i + 10, movimientos.length), total: movimientos.length });
     }
-    const perfil = await leyendo("perfil", () => getDoc(doc(db, "users", uid)));
+    const perfil = await leyendo("perfil", () => getDocFromServer(doc(db, "users", uid)));
     return { colecciones, movimientos, config: (perfil.exists() && perfil.data().config) || {} };
   },
 
   /** Ids que ya existen en la cuenta (para no tocarlos al restaurar). */
   async idsExistentes(uid) {
     const out = {};
-    for (const c of COLECCIONES) out[c] = new Set((await getDocs(col(uid, c))).docs.map((d) => d.id));
+    for (const c of COLECCIONES) out[c] = new Set((await getDocsFromServer(col(uid, c))).docs.map((d) => d.id));
     out.movimientos = new Set();
     await movimientosRepo.recorrerTodos(uid, (lote) => lote.forEach((m) => out.movimientos.add(m.id)));
     return out;
@@ -123,17 +129,20 @@ export const respaldoRepo = {
     await w.confirmar();
 
     // Configuración (tema, saldos iniciales listos, etc.): solo lo que esta cuenta no tenga ya.
+    let configOmitida = 0;
     if (config && Object.keys(config).length) {
-      const perfil = await getDoc(doc(db, "users", uid));
+      const perfil = await getDocFromServer(doc(db, "users", uid));
       const actual = (perfil.exists() && perfil.data().config) || {};
+      const lista = async (c) => (await getDocsFromServer(col(uid, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
+      const final = configAlRestaurar(config, actual, { cajas: await lista("cajas"), cuentas: await lista("cuentas") });
       const b = writeBatch(db);
-      b.set(doc(db, "users", uid), { config: { ...config, ...actual }, updatedAt: serverTimestamp() }, { merge: true });
-      await b.commit().catch(() => {});
+      b.set(doc(db, "users", uid), { config: final, updatedAt: serverTimestamp() }, { merge: true });
+      await b.commit().catch((err) => { console.error("No se pudo restaurar la configuración:", err); configOmitida = 1; });
     }
 
     onProgreso?.({ fase: "saldos" });
     await this.recalcularSaldos(uid);
-    return { creados: w.hechos, omitidos: w.fallidos };
+    return { creados: w.hechos, omitidos: w.fallidos + configOmitida };
   },
 
   /** Reemplaza los agregados por los calculados desde TODOS los movimientos (esperando al servidor). */
@@ -141,7 +150,7 @@ export const respaldoRepo = {
     const movs = [];
     await movimientosRepo.recorrerTodos(uid, (lote) => movs.push(...lote));
     const calculados = agregadosDesdeMovimientos(movs);
-    const existentes = (await getDocs(col(uid, "agregados"))).docs.map((d) => d.id);
+    const existentes = (await getDocsFromServer(col(uid, "agregados"))).docs.map((d) => d.id);
     const b = writeBatch(db);
     for (const mes of new Set([...Object.keys(calculados), ...existentes])) {
       b.set(docRef(uid, "agregados", mes), {

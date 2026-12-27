@@ -28,7 +28,7 @@ export function conceptoMovimiento(m) {
 
 export function ubicacionMovimiento(m) {
   const cuenta = nombre(cuentaPorId(m.cuentaId));
-  // Modo cuentas (v2.0): solo la cuenta («Mercado Pago», «Bancoppel → Efectivo»).
+  // Modo cuentas (v2.0): solo la cuenta («Mercado Pago», «Banco Uno → Efectivo»).
   if (modoCuentas()) return m.tipo === "transferencia" ? `${cuenta} → ${nombre(cuentaPorId(m.cuentaDestinoId))}` : cuenta;
   const caja = nombre(cajaPorId(m.cajaId));
   if (m.tipo !== "transferencia") return `${caja} · ${cuenta}`;

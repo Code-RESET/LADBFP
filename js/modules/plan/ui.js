@@ -31,7 +31,7 @@ export function filaEvento(e) {
 }
 
 /** Bloque de sugerencias (datos conocidos por confirmar). */
-export function bloqueSugerencias(tipo, sugerencias, titulo = "Sugerencias con tus datos") {
+export function bloqueSugerencias(tipo, sugerencias, titulo = "Ejemplos para empezar") {
   if (!sugerencias.length) return "";
   return html`<h2 class="seccion__titulo">${titulo}</h2>
     <ul class="lista card card--lista sugerencias">${sugerencias.map((s) => html`<li>

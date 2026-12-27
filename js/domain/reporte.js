@@ -14,7 +14,7 @@
 import { mesAnterior } from "../core/dates.js";
 import { saldosPor, totalesPor } from "./saldos.js";
 import { serieMensual, saldoAlCierre, primerMesConDatos } from "./metricas.js";
-import { balanceDelMes, ingresosFijosDelMes } from "./mes.js";
+import { balanceDelMes, ingresosFijosDelMes, sinRenglon } from "./mes.js";
 import { resumenMeta, viabilidadMeta } from "./metas.js";
 import { describirRegla } from "./periodos.js";
 
@@ -43,24 +43,25 @@ export function reporteMes({ mes, hoy, cajas = [], cuentas = [], categorias = []
 
   const b = balanceDelMes({ mes, obligaciones, deudas, recurrentes, agregados, categorias, hoy });
 
-  // Lo que se pagó con tarjeta de crédito dice con cuál ("Tarjeta Liverpool").
+  // Lo que se pagó con tarjeta de crédito dice con cuál ("Tarjeta Tienda Norte").
   const forma = (formaPago, cuentaId) => formaPago || (cuenta[cuentaId]?.tipo === "credito" ? `Tarjeta ${cuenta[cuentaId].nombre}` : "");
 
-  // Gastos: fijos (con su estado) + los de una vez (ya pagados). Un pago a una deuda sin
-  // mensualidad (liquidar una compra a meses) va como gasto de una vez.
+  // Gastos: fijos (con su estado) + los que no tienen renglón fijo (de una vez, liquidar una
+  // compra a meses, pagos de algo que ya se eliminó…): así la hoja suma lo mismo que el balance.
+  const ingresosFijos = ingresosFijosDelMes({ mes, recurrentes, agregados });
   const gastos = [
     ...b.fijos.map((g) => ({ fecha: g.fecha, concepto: g.msi ? `${g.nombre} (${g.msi})` : g.nombre, caja: caja[g.ref.cajaId]?.nombre || "",
-      categoria: cat[g.categoriaId]?.nombre || "", monto: g.monto, pagado: Math.min(g.pagado, g.monto), estado: g.estado, fijo: "Sí",
+      categoria: cat[g.categoriaId]?.nombre || "", monto: g.monto, pagado: g.pagado, estado: g.estado, fijo: "Sí",
       formaPago: g.msi ? `Tarjeta ${cuenta[g.ref.tarjetaId]?.nombre || g.ref.acreedor} (a meses)` : forma(g.formaPago, g.clase === "obligacion" ? g.ref.cuentaId : null) })),
-    ...activos.filter((m) => m.tipo === "gasto" && !m.obligacionId && !(m.deudaId && m.deudaPeriodo)).map((m) => ({ fecha: m.fecha, concepto: nombre(m),
+    ...sinRenglon(activos.filter((m) => m.tipo === "gasto"), b.fijos).map((m) => ({ fecha: m.fecha, concepto: nombre(m),
       caja: caja[m.cajaId]?.nombre || "", categoria: cat[m.categoriaId]?.nombre || "", monto: m.montoCentavos, pagado: m.montoCentavos,
       estado: "Pagado", fijo: "No", formaPago: forma(m.formaPago, m.cuentaId) })),
   ].sort((x, y) => x.fecha.localeCompare(y.fecha) || x.concepto.localeCompare(y.concepto, "es"));
 
   const ingresos = [
-    ...ingresosFijosDelMes({ mes, recurrentes, agregados }).map((i) => ({ fecha: i.fecha, concepto: i.nombre, caja: caja[i.cajaId]?.nombre || "",
-      categoria: cat[i.categoriaId]?.nombre || "", monto: i.monto, recibido: Math.min(i.pagado, i.monto), estado: i.estado, fijo: "Sí" })),
-    ...activos.filter((m) => m.tipo === "ingreso" && !m.recurrenteId).map((m) => ({ fecha: m.fecha, concepto: nombre(m),
+    ...ingresosFijos.map((i) => ({ fecha: i.fecha, concepto: i.nombre, caja: caja[i.cajaId]?.nombre || "",
+      categoria: cat[i.categoriaId]?.nombre || "", monto: i.monto, recibido: i.pagado, estado: i.estado, fijo: "Sí" })),
+    ...sinRenglon(activos.filter((m) => m.tipo === "ingreso"), ingresosFijos).map((m) => ({ fecha: m.fecha, concepto: nombre(m),
       caja: caja[m.cajaId]?.nombre || "", categoria: cat[m.categoriaId]?.nombre || "", monto: m.montoCentavos, recibido: m.montoCentavos,
       estado: cat[m.categoriaId]?.esFinanciamiento ? "Préstamo (no cuenta)" : "Recibido", fijo: "No" })),
   ].sort((x, y) => x.fecha.localeCompare(y.fecha) || x.concepto.localeCompare(y.concepto, "es"));

@@ -65,6 +65,9 @@ a { color: var(--accent); }
 }
 .splash__logo { width: 72px; height: 72px; border-radius: 22%; animation: latido 1.4s ease-in-out infinite; }
 @keyframes latido { 50% { opacity: 0.5; transform: scale(0.94); } }
+.splash { align-content: center; gap: 24px; }
+.splash__error { max-width: 300px; padding: 0 16px; text-align: center; color: #ffffff; }
+.splash__error p { margin: 0 0 16px; line-height: 1.45; }
 
 /* ---------- Login (identidad Code-Reset, igual en ambos temas) ---------- */
 #login-screen {
@@ -143,7 +146,7 @@ a { color: var(--accent); }
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
 }
 .aviso-pagos[hidden] { display: none; }
-.aviso-pagos--rojo { background: #B91C1C; animation: latido 1.6s var(--ease) infinite; }
+.aviso-pagos--rojo { background: #B91C1C; animation: pulso 1.6s var(--ease) infinite; }
 .aviso-pagos--naranja { background: #C2410C; }
 @media (prefers-reduced-motion: reduce) { .aviso-pagos--rojo { animation: none; } }
 
@@ -193,10 +196,10 @@ a { color: var(--accent); }
 .btn-actualizar {
   margin-left: auto; padding: 6px 12px; border: none; border-radius: 999px; cursor: pointer;
   background: var(--accent); color: var(--on-accent); font-size: 0.8rem; font-weight: 700;
-  box-shadow: var(--shadow); animation: latido 2s var(--ease) infinite;
+  box-shadow: var(--shadow); animation: pulso 2s var(--ease) infinite;
 }
 .btn-actualizar[hidden] { display: none; }
-@keyframes latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+@keyframes pulso { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @media (prefers-reduced-motion: reduce) { .btn-actualizar { animation: none; } }
 
 /* Fondo de cielo fijo detrás de toda la app (en iOS background-attachment: fixed no funciona,

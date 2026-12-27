@@ -27,6 +27,8 @@ function firma(s, hoy) {
   const msi = s.deudas.filter((d) => ids.has(d.tarjetaId));
   return JSON.stringify([
     hoy,
+    // Mover una compra de día dentro del mes no cambia totales, pero sí en qué corte cae.
+    s.revisionMovimientos,
     tarjetas.map((t) => [t.id, t.nombre, t.activa, t.credito]),
     msi.map((d) => [d.id, d.saldoInicialCentavos, d.pagoCentavos, d.regla, d.activa, d.cajaId, d.descripcion, d.meses]),
     Object.entries(s.agregados).sort(([a], [b]) => a.localeCompare(b)).map(([mes, a]) => [mes,
@@ -65,6 +67,8 @@ export function estadosTarjetas(s = getState(), hoy = hoyMexico()) {
     return { cuenta, estado, aproximado };
   }));
   memo = { clave, promesa };
+  // Un cálculo aproximado (falló la lectura) no se guarda: se vuelve a intentar la próxima vez.
+  promesa.then((lista) => { if (memo.promesa === promesa && lista.some((x) => x.aproximado)) olvidarEstados(); }, olvidarEstados);
   return promesa;
 }
 

@@ -38,7 +38,7 @@ test("esMontoValido: entero positivo", () => {
 
 test("formatMonto / centavosATexto", () => {
   assert.eq(formatMonto(350000), "$3,500.00");
-  assert.eq(formatMonto(-52100), "-$521.00");
+  assert.eq(formatMonto(-40200), "-$402.00");
   assert.eq(formatMonto(500, { signo: true }), "+$5.00");
   assert.eq(centavosATexto(350005), "3500.05");
   assert.eq(centavosATexto(-5), "-0.05");
@@ -129,7 +129,8 @@ test("errores: si Firebase no deja leer algo para el respaldo, dice qué y qué 
     assert.ok(movs.startsWith("Firebase no deja leer tus movimientos.") && movs.includes("Cierra sesión y vuelve a entrar"), movs);
     // Sin saber qué se leía, u otro error: el mensaje de siempre.
     assert.eq(mensajeDeLectura(error("permission-denied")), mensajeDeError(error("permission-denied")));
-    assert.eq(mensajeDeLectura(error("unavailable", "metas")), "Sin conexión con el servidor. Los cambios se guardarán al reconectar.");
+    // Leer no es guardar: no debe decir que «los cambios se guardarán».
+    assert.eq(mensajeDeLectura(error("unavailable", "metas")), "Sin conexión con el servidor: no se pudieron leer todos tus datos. Revisa tu internet e intenta de nuevo.");
     assert.eq(mensajeDeLectura(new Error("x"), "No se pudo crear el respaldo."), "No se pudo crear el respaldo.");
   } finally {
     console.error = silencio;
