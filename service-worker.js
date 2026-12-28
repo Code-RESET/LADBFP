@@ -11,7 +11,7 @@
 // ============================================================
 
 const PREFIJO = "finanzas-reset-";
-const CACHE_VERSION = "finanzas-reset-v2.1.2";
+const CACHE_VERSION = "finanzas-reset-v2.2.0";
 const FIREBASE_SDK = "https://www.gstatic.com/firebasejs/10.12.2";
 
 const CORE_ASSETS = [
@@ -44,6 +44,7 @@ const CORE_ASSETS = [
   "./js/core/theme.js",
   "./js/core/validation.js",
   "./js/domain/alertas.js",
+  "./js/domain/anio.js",
   "./js/domain/catalogos.js",
   "./js/domain/compromisos.js",
   "./js/domain/mes.js",
@@ -99,6 +100,7 @@ const CORE_ASSETS = [
   "./js/modules/cajas/index.js",
   "./js/modules/cajas/juntar.js",
   "./js/modules/configuracion/simplificar.js",
+  "./js/modules/configuracion/nuevoAnio.js",
   "./js/modules/configuracion/categorias.js",
   "./js/modules/configuracion/index.js",
   "./js/modules/configuracion/verificar.js",

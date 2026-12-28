@@ -858,6 +858,7 @@ a.fila__texto--boton { text-decoration: none; color: inherit; }
 /* ---------- Modo cuentas (v2.0): solo cuentas, sin cajas ---------- */
 .simplificar-aviso { display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; font: inherit; color: inherit;
   border: 1.5px solid var(--accent); background: var(--accent-soft, var(--surface)); cursor: pointer; margin-bottom: 12px; }
+a.simplificar-aviso { text-decoration: none; }
 .simplificar-aviso strong { font-size: 1rem; }
 .simplificar-aviso span { color: var(--text-secondary); font-size: 0.88rem; }
 .simplificar__grupo, .cuentas__grupo { margin: 10px 0 4px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }

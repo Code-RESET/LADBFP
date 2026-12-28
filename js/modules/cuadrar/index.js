@@ -11,7 +11,7 @@ import { html, render as renderHtml, on } from "../../core/dom.js";
 import { parseMonto, centavosATexto, formatMonto } from "../../core/money.js";
 import { hoy } from "../../core/dates.js";
 import { mensajeDeError } from "../../core/errors.js";
-import { getState, subscribe, catalogosListos, planListo, cajaPorId, cajasActivas, modoCuentas } from "../../core/state.js";
+import { getState, subscribe, catalogosListos, planListo, cajaPorId, cajasActivas, modoCuentas, inicioAnio } from "../../core/state.js";
 import { cuadreDe, cajaSugerida, enApp, patrimonioReal } from "../../domain/cuadre.js";
 import { esTarjeta } from "../../domain/tarjetas.js";
 import { saldosPor } from "../../domain/saldos.js";
@@ -39,7 +39,7 @@ export function render(container) {
     if (real == null) return v?.texto?.trim() ? { invalido: true } : null;
     // Modo cuentas: la diferencia va en la misma cuenta (es su propia caja).
     const cajaId = modoCuentas() ? c.id : v.cajaId || cajaSugerida({ cuenta: c, agregados: s.agregados, cajas: s.cajas });
-    return { ...cuadreDe({ cuenta: c, real, cajaId, agregados: s.agregados, deudas: s.deudas, hoy: hoyF }), cajaId };
+    return { ...cuadreDe({ cuenta: c, real, cajaId, agregados: s.agregados, deudas: s.deudas, hoy: hoyF, inicio: inicioAnio() }), cajaId };
   }
 
   function resultado(c, s, hoyF) {

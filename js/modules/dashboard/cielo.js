@@ -10,6 +10,7 @@
 import { html } from "../../core/dom.js";
 import { formatMonto } from "../../core/money.js";
 import { nombreMes, nombreDia, diaCorto } from "../../core/dates.js";
+import { inicioAnio } from "../../core/state.js";
 import { selectorMes } from "../../components/selectorMes.js";
 import { montoCompacto } from "../../components/charts.js";
 import { paisaje } from "../../components/paisaje.js";
@@ -29,7 +30,7 @@ export function heroCielo({ b, mes, clima }) {
     ? html`<p class="hero__frase"><span>Falta por pagar ${corto(b.pendiente)}</span>${b.vencido ? html` <span class="cielo__alerta">${corto(b.vencido)} ya vencido</span>` : ""}</p>`
     : b.fijos.length ? html`<p class="hero__frase">✓ Gastos fijos de ${soloMes} pagados</p>` : "";
   return html`<section class="hero cielo" aria-label="Resumen de ${soloMes}">
-    ${selectorMes(mes)}
+    ${selectorMes(mes, inicioAnio())}
     <p class="hero__etiqueta">${b.balance < 0 ? `Te faltan en ${soloMes}` : `Te quedan en ${soloMes}`}</p>
     <p class="hero__monto">${entero}<span class="hero__centavos">${centavos}</span></p>
     <p class="cielo__estado">${clima.frase}</p>

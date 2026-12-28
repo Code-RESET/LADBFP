@@ -16,7 +16,8 @@ import { formatMonto, parseMonto } from "../../core/money.js";
 import { hoy } from "../../core/dates.js";
 import { mensajeDeError } from "../../core/errors.js";
 import { getState, subscribe, catalogosListos, cajaPorId, cuentaPorId, cajasActivas, modoCuentas, cuentaParaGastar } from "../../core/state.js";
-import { saldosPor, desgloseCuenta, tieneMovimientos } from "../../domain/saldos.js";
+import { saldosPor, desgloseCuenta } from "../../domain/saldos.js";
+import { tieneHistorial } from "../../domain/anio.js";
 import { validarCuenta, TIPOS_CUENTA } from "../../domain/catalogos.js";
 import { cuentasRepo, cajasRepo } from "../../data/catalogosRepo.js";
 import { movimientosRepo } from "../../data/movimientosRepo.js";
@@ -145,7 +146,7 @@ function abrirEditor(uid, cuenta = {}) {
       capa.cerrar();
       toast(activar ? "✓ Cuenta activada" : "✓ Cuenta desactivada");
     } else if (accion === "eliminar") {
-      if (tieneMovimientos(getState().agregados, "porCuenta", cuenta.id)) {
+      if (tieneHistorial(getState(), "porCuenta", cuenta.id)) {
         await confirmar({
           titulo: "No se puede eliminar",
           mensaje: "Esta cuenta tiene movimientos. Para conservar la integridad de tus saldos, desactívala en lugar de eliminarla.",
@@ -157,7 +158,7 @@ function abrirEditor(uid, cuenta = {}) {
       if (!ok) return;
       cuentasRepo.eliminar(uid, cuenta.id, { onError });
       // Modo cuentas: su caja (mismo id) tampoco tiene movimientos; se va con ella.
-      if (soloCuentas && cajaPorId(cuenta.id) && !tieneMovimientos(getState().agregados, "porCaja", cuenta.id)) cajasRepo.eliminar(uid, cuenta.id, { onError });
+      if (soloCuentas && cajaPorId(cuenta.id) && !tieneHistorial(getState(), "porCaja", cuenta.id)) cajasRepo.eliminar(uid, cuenta.id, { onError });
       capa.cerrar();
       toast("✓ Cuenta eliminada");
     }

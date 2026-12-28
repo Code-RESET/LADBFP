@@ -12,6 +12,7 @@ import { formatMonto } from "../../core/money.js";
 import { hoy } from "../../core/dates.js";
 import { mensajeDeError, mensajeDeLectura } from "../../core/errors.js";
 import { getState } from "../../core/state.js";
+import { agregadosDesde, inicioDe } from "../../domain/anio.js";
 import { planConversion } from "../../domain/convertir.js";
 import { conversionRepo } from "../../data/conversionRepo.js";
 import { abrirCapa } from "../../components/modal.js";
@@ -32,7 +33,7 @@ export function abrirSimplificar() {
   const s = getState();
   const uid = s.user?.uid;
   if (!uid) return null;
-  const plan = planConversion({ ...s, agregados: s.agregadosCrudos || s.agregados, hoy: hoy() });
+  const plan = planConversion({ ...s, agregados: agregadosDesde(s.agregadosCrudos || s.agregados, inicioDe(s.perfil)), hoy: hoy() });
   const grupos = [
     ["Para gastar", plan.cuentas.filter((x) => x.cuenta.tipo !== "credito" && !x.ahorro)],
     ["Ahorro e inversión", plan.cuentas.filter((x) => x.ahorro)],
@@ -65,7 +66,7 @@ export function abrirSimplificar() {
       if (r === "cancelado") { estado.textContent = "Guarda el respaldo para continuar. No se cambió nada."; return; }
       // Con los datos de este momento (algo pudo cambiar mientras se descargaba).
       const ahora = getState();
-      const final = planConversion({ ...ahora, agregados: ahora.agregadosCrudos || ahora.agregados, hoy: hoy() });
+      const final = planConversion({ ...ahora, agregados: agregadosDesde(ahora.agregadosCrudos || ahora.agregados, inicioDe(ahora.perfil)), hoy: hoy() });
       const ids = conversionRepo.aplicar(uid, final, { hoy: hoy(), onError });
       capa.cerrar();
       toast("✓ Listo: tu app ahora usa solo cuentas", {

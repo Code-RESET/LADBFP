@@ -26,6 +26,7 @@ import { textoRequerido, resultado, nombreRepetido } from "../core/validation.js
 import { saldosPor, desgloseCuenta } from "./saldos.js";
 import { eventos, resumenDeuda } from "./compromisos.js";
 import { diasEntre } from "./periodos.js";
+import { dentroDelAnio } from "./anio.js";
 
 export const MESES_MSI = [3, 6, 9, 12, 18, 24];
 
@@ -353,12 +354,22 @@ export function movimientosDePago({ tarjeta, bancoId, fecha, reparto }) {
 }
 
 /** Deuda que ya traía la tarjeta al registrarla: ajuste en (caja, tarjeta), con fecha del último corte. */
-export function ajusteDeudaInicial({ tarjeta, cajaId, montoCentavos, hoy }) {
+export function ajusteDeudaInicial({ tarjeta, cajaId, montoCentavos, hoy, inicio = "" }) {
   return {
     tipo: "ajuste", direccion: "salida", montoCentavos, cajaId, cuentaId: tarjeta.id,
-    fecha: tarjetaConfigurada(tarjeta) ? corteAnterior(tarjeta.credito, hoy) : hoy,
+    fecha: dentroDelAnio(tarjetaConfigurada(tarjeta) ? corteAnterior(tarjeta.credito, hoy) : hoy, inicio),
     nota: `Deuda que ya tenía la tarjeta ${tarjeta.nombre}`,
   };
+}
+
+/**
+ * La deuda con que empezaste el año quedó con fecha 1 de enero cuando su corte fue en diciembre (antes de esa
+ * fecha no cuenta nada). Para saber qué toca pagar se toma como del corte de diciembre, que es cuando cerró.
+ */
+export function conDeudaInicialEnSuCorte(movimientos, credito, inicio) {
+  if (!inicio) return movimientos;
+  const primero = `${inicio}-01`;
+  return movimientos.map((m) => (m.tipo === "ajuste" && m.direccion === "salida" && m.fecha === primero ? { ...m, fecha: corteAnterior(credito, primero) } : m));
 }
 
 // ---------- La caja que paga la tarjeta (v1.12.0) ----------

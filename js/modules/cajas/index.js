@@ -13,7 +13,8 @@ import { formatMonto, parseMonto } from "../../core/money.js";
 import { hoy } from "../../core/dates.js";
 import { mensajeDeError } from "../../core/errors.js";
 import { getState, subscribe, catalogosListos, cajaPorId, cuentaPorId, bancosActivos, modoCuentas } from "../../core/state.js";
-import { saldosPor, desgloseCaja, tieneMovimientos } from "../../domain/saldos.js";
+import { saldosPor, desgloseCaja } from "../../domain/saldos.js";
+import { tieneHistorial } from "../../domain/anio.js";
 import { validarCaja, validarCuenta, COLORES } from "../../domain/catalogos.js";
 import { validarMovimiento } from "../../domain/movimientos.js";
 import { cajasRepo, cuentasRepo } from "../../data/catalogosRepo.js";
@@ -188,7 +189,7 @@ function abrirEditor(uid, caja = {}) {
       capa.cerrar();
       toast(activar ? "✓ Caja activada" : "✓ Caja desactivada");
     } else if (accion === "eliminar") {
-      if (tieneMovimientos(getState().agregados, "porCaja", caja.id)) {
+      if (tieneHistorial(getState(), "porCaja", caja.id)) {
         await confirmar({
           titulo: "No se puede eliminar",
           mensaje: "Esta caja tiene movimientos. Para conservar la integridad de tus saldos, desactívala en lugar de eliminarla.",

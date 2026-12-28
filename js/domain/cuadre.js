@@ -14,7 +14,7 @@
 import { formatFecha } from "../core/dates.js";
 import { saldosPor, desgloseCuenta, tieneMovimientos } from "./saldos.js";
 import { resumenDeuda } from "./compromisos.js";
-import { esTarjeta } from "./tarjetas.js";
+import { esTarjeta, ajusteDeudaInicial } from "./tarjetas.js";
 
 /** Lo que falta pagar de las compras a meses de una tarjeta. */
 function msiDe(cuentaId, deudas, agregados, hoy) {
@@ -54,7 +54,7 @@ export function cajaSugerida({ cuenta, agregados = {}, cajas = [] }) {
  *   diferencia > 0: en el banco hay más (o en la tarjeta debes más) que en la app.
  *   efectoCaja: cuánto sube (+) o baja (−) la caja elegida.
  */
-export function cuadreDe({ cuenta, real, cajaId, agregados = {}, deudas = [], hoy }) {
+export function cuadreDe({ cuenta, real, cajaId, agregados = {}, deudas = [], hoy, inicio = "" }) {
   const app = enApp({ cuenta, agregados, deudas, hoy });
   const diferencia = real - app;
   const tarjeta = esTarjeta(cuenta);
@@ -64,6 +64,11 @@ export function cuadreDe({ cuenta, real, cajaId, agregados = {}, deudas = [], ho
   if (!tarjeta && diferencia > 0 && !tieneMovimientos(agregados, "porCuenta", cuenta.id)) {
     return { enApp: app, real, diferencia, efectoCaja,
       movimiento: { ...base, tipo: "apertura", nota: `Saldo inicial (cuadre con ${cuenta.nombre})` } };
+  }
+  // Al empezar el año de cero, lo que ya debías en la tarjeta va con fecha de su último corte: hay que pagarlo
+  // en esta fecha límite (con la de hoy parecería una compra nueva, que se paga hasta el mes siguiente).
+  if (tarjeta && diferencia > 0 && inicio && !tieneMovimientos(agregados, "porCuenta", cuenta.id)) {
+    return { enApp: app, real, diferencia, efectoCaja, movimiento: ajusteDeudaInicial({ tarjeta: cuenta, cajaId, montoCentavos: diferencia, hoy, inicio }) };
   }
   return { enApp: app, real, diferencia, efectoCaja,
     movimiento: { ...base, tipo: "ajuste", direccion: efectoCaja > 0 ? "entrada" : "salida",

@@ -12,8 +12,9 @@
 
 import { getState } from "../core/state.js";
 import { hoy as hoyMexico } from "../core/dates.js";
-import { estadoTarjeta, inicioMovimientos, tarjetaConfigurada, esTarjeta } from "../domain/tarjetas.js";
+import { conDeudaInicialEnSuCorte, estadoTarjeta, inicioMovimientos, tarjetaConfigurada, esTarjeta } from "../domain/tarjetas.js";
 import { movimientosRepo } from "../data/movimientosRepo.js";
+import { inicioDe } from "../domain/anio.js";
 import { diasEntre as diasHasta } from "../domain/periodos.js";
 
 let memo = { clave: null, promesa: null };
@@ -29,6 +30,7 @@ function firma(s, hoy) {
     hoy,
     // Mover una compra de día dentro del mes no cambia totales, pero sí en qué corte cae.
     s.revisionMovimientos,
+    inicioDe(s.perfil),
     tarjetas.map((t) => [t.id, t.nombre, t.activa, t.credito]),
     msi.map((d) => [d.id, d.saldoInicialCentavos, d.pagoCentavos, d.regla, d.activa, d.cajaId, d.descripcion, d.meses]),
     Object.entries(s.agregados).sort(([a], [b]) => a.localeCompare(b)).map(([mes, a]) => [mes,
@@ -49,7 +51,8 @@ export function estadosTarjetas(s = getState(), hoy = hoyMexico()) {
     let aproximado = false;
     if (tarjetaConfigurada(cuenta)) {
       try {
-        movimientos = await movimientosRepo.deCuentaDespuesDe(uid, cuenta.id, inicioMovimientos(cuenta.credito, hoy));
+        movimientos = conDeudaInicialEnSuCorte(await movimientosRepo.deCuentaDespuesDe(uid, cuenta.id, inicioMovimientos(cuenta.credito, hoy)),
+          cuenta.credito, inicioDe(s.perfil));
       } catch {
         aproximado = true;
       }

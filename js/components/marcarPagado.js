@@ -13,7 +13,7 @@
 
 import { hoy, mesDe } from "../core/dates.js";
 import { mensajeDeError } from "../core/errors.js";
-import { getState, modoCuentas } from "../core/state.js";
+import { getState, modoCuentas, inicioAnio } from "../core/state.js";
 import { validarMovimiento, construirMovimiento } from "../domain/movimientos.js";
 import { claveOcurrencia } from "../domain/periodos.js";
 import { etiquetaMsi } from "../domain/tarjetas.js";
@@ -41,7 +41,7 @@ export function entradaDePago(item, mes, hoyF = hoy()) {
     return {
       tipo: "transferencia",
       montoCentavos: item.pendiente,
-      fecha: mes === mesDe(hoyF) ? hoyF : item.periodo,
+      fecha: mes === mesDe(hoyF) || mes < inicioAnio() ? hoyF : item.periodo,
       cajaId: item.ref.cajaOrigenId,
       cuentaId: cuentaDe(item.ref.cajaOrigenId),
       cajaDestinoId: item.ref.cajaAhorroId,
@@ -58,7 +58,7 @@ export function entradaDePago(item, mes, hoyF = hoy()) {
     tipo,
     montoCentavos: item.pendiente,
     // En el mes actual el pago es de hoy; en otro mes, del día en que tocaba.
-    fecha: mes === mesDe(hoyF) ? hoyF : item.periodo,
+    fecha: mes === mesDe(hoyF) || mes < inicioAnio() ? hoyF : item.periodo,
     cajaId: item.ref.cajaId,
     cuentaId: msi && !modoCuentas() ? cuentaDeCaja(item.ref.cajaId) : item.ref.cuentaId,
     categoriaId: item.categoriaId || (item.clase === "deuda" ? "ga-deudas" : ""),

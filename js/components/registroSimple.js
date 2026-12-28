@@ -22,7 +22,7 @@ import { parseMonto, centavosATexto, formatMonto } from "../core/money.js";
 import { hoy, mesDe, sumarDias, mesSiguiente, nombreMes } from "../core/dates.js";
 import { mensajeDeError } from "../core/errors.js";
 import {
-  getState, cajaPorId, cuentaPorId, cajasActivas, cuentasActivas, bancosActivos, tarjetasActivas, categoriasActivas, modoCuentas,
+  getState, cajaPorId, cuentaPorId, cajasActivas, cuentasActivas, bancosActivos, tarjetasActivas, categoriasActivas, modoCuentas, inicioAnio,
 } from "../core/state.js";
 import { validarMovimiento, buscarDuplicado } from "../domain/movimientos.js";
 import { validarObligacion, validarRecurrente } from "../domain/compromisos.js";
@@ -385,7 +385,7 @@ function guardarFijo({ uid, t, ref, nombre, montoCentavos, cajaId, cuentaId, cat
 function guardarEdicion({ uid, movimiento, nombre, montoCentavos, cajaId, cuentaId, categoriaId }) {
   const entrada = { ...movimiento, nota: nombre, montoCentavos, cajaId, cuentaId, categoriaId };
   const s = getState();
-  const { ok, errores } = validarMovimiento(entrada, { cajas: s.cajas, cuentas: s.cuentas, categorias: s.categorias });
+  const { ok, errores } = validarMovimiento(entrada, { cajas: s.cajas, cuentas: s.cuentas, categorias: s.categorias, inicio: inicioAnio() });
   if (!ok) throw new Error(primerError(errores));
   const cambio = movimientosRepo.editar(uid, movimiento, entrada, { onError });
   toast(cambio ? "✓ Cambios guardados" : "Sin cambios");
@@ -394,7 +394,7 @@ function guardarEdicion({ uid, movimiento, nombre, montoCentavos, cajaId, cuenta
 async function guardarNuevo({ uid, t, nombre, montoCentavos, cajaId, cuentaId, categoriaId, mes }) {
   const entrada = { tipo: t, montoCentavos, fecha: fechaParaMes(mes, hoy()), cajaId, cuentaId, categoriaId, nota: nombre };
   const s = getState();
-  const { ok, errores } = validarMovimiento(entrada, { cajas: s.cajas, cuentas: s.cuentas, categorias: s.categorias });
+  const { ok, errores } = validarMovimiento(entrada, { cajas: s.cajas, cuentas: s.cuentas, categorias: s.categorias, inicio: inicioAnio() });
   if (!ok) throw new Error(primerError(errores));
   const dup = buscarDuplicado(entrada, await movimientosRepo.similares(uid, entrada).catch(() => []));
   if (dup && !(await confirmar({ titulo: "¿Ya lo registraste?", mensaje: `Hace unos minutos registraste ${dup.nota || "uno igual"} por ${formatMonto(dup.montoCentavos)}.`, botonConfirmar: "Registrar de todos modos" }))) {

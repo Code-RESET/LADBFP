@@ -6,12 +6,16 @@
 // ============================================================
 
 import { html, render as renderHtml } from "../../core/dom.js";
-import { subscribe, modoCuentas } from "../../core/state.js";
+import { subscribe, getState, modoCuentas } from "../../core/state.js";
+import { hoy } from "../../core/dates.js";
+import { estadoReinicio } from "../../domain/anio.js";
 import { icon } from "../../components/icons.js";
 
 /** En modo cuentas (v2.0) no hay cajas: «Mis cuentas» va arriba. Si aún hay cajas, se ofrece simplificar. */
 function grupos() {
   const cuentas = modoCuentas();
+  const s = getState();
+  const reinicio = estadoReinicio({ agregados: s.agregados, perfil: s.perfil, hoy: hoy() });
   return [
     { titulo: "Mi dinero", items: [
       cuentas
@@ -35,6 +39,9 @@ function grupos() {
     { titulo: "Ajustes", items: [
       { label: "Respaldo de mis datos", sub: "Descarga todo en un archivo o restáuralo", icon: "nube", accion: "respaldo" },
       { label: "Actualizar la app", sub: "Busca e instala la versión más reciente", icon: "nube", accion: "actualizar-app" },
+      { label: reinicio.estado === "hecho" ? `Empezaste ${reinicio.anio} de cero` : `Empezar ${reinicio.anio} de cero`,
+        sub: { listo: "Nuevo año: vuelve a escribir tus saldos, gastos fijos y deudas", hecho: "Ver lo anterior otra vez", esperar: `Disponible el 1 de enero de ${reinicio.anio}` }[reinicio.estado],
+        icon: "plan", accion: "nuevo-anio" },
       { label: "Configuración", sub: "Apariencia, categorías, actualizar la app", icon: "config", ruta: "configuracion" },
     ] },
   ];
@@ -58,9 +65,10 @@ export function render(container) {
         <span class="fila__texto"><span class="fila__titulo">Cerrar sesión</span></span>
       </button></li>
     </ul>`);
-  // Al simplificar la app cambia el menú.
-  let modo = modoCuentas();
-  const cancelar = subscribe(() => { if (modoCuentas() !== modo) { modo = modoCuentas(); pintar(); } });
+  // Al simplificar la app o empezar el año de cero cambia el menú.
+  const firmar = () => JSON.stringify([modoCuentas(), estadoReinicio({ agregados: getState().agregados, perfil: getState().perfil, hoy: hoy() })]);
+  let firma = firmar();
+  const cancelar = subscribe(() => { if (firmar() !== firma) { firma = firmar(); pintar(); } });
   pintar();
   return cancelar;
 }
