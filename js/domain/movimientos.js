@@ -35,7 +35,8 @@ export function enCuentas(m) {
 
 /**
  * Valida un movimiento antes de guardarlo (sección 37 del prompt maestro).
- * ctx opcional { cajas, cuentas, categorias } para validar referencias.
+ * ctx opcional { cajas, cuentas, categorias, inicio } para validar referencias (inicio: primer mes
+ * que cuenta si empezaste el año de cero).
  * Devuelve { ok, errores: { campo: mensaje } }.
  */
 export function validarMovimiento(m, ctx = {}) {
@@ -52,7 +53,8 @@ export function validarMovimiento(m, ctx = {}) {
   const errores = {
     tipo: tipoOk ? null : "Tipo de movimiento inválido.",
     montoCentavos: esMontoValido(m.montoCentavos) ? null : "Escribe un monto mayor a cero.",
-    fecha: esFechaValida(m.fecha) ? null : "Fecha inválida.",
+    fecha: !esFechaValida(m.fecha) ? "Fecha inválida."
+      : ctx.inicio && mesDe(m.fecha) < ctx.inicio ? `Empezaste de cero en ${ctx.inicio.slice(0, 4)}: usa una fecha de este año.` : null,
     cajaId: vacio(m.cajaId)
       ? (esTransfer ? "Elige la caja de origen." : "Elige una caja.")
       : activa(ctx.cajas, m.cajaId) ? null : "Esa caja no existe o está desactivada.",

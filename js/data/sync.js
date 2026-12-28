@@ -8,13 +8,24 @@ import { setState, marcarListo, resetState, getState } from "../core/state.js";
 import { cajasRepo, cuentasRepo, categoriasRepo } from "./catalogosRepo.js";
 import { perfilRepo, agregadosRepo } from "./perfilRepo.js";
 import { agregadosEnCuentas } from "../domain/saldos.js";
+import { agregadosDesde, inicioDe, sinOcultos, COLECCIONES_PLAN } from "../domain/anio.js";
 import { asegurarCategorias } from "./seed.js";
 import { obligacionesRepo, deudasRepo, recurrentesRepo, presupuestosRepo, metasRepo } from "./planRepo.js";
 import { sincronizarDesdeNube } from "../core/theme.js";
 import { mensajeDeError } from "../core/errors.js";
 
 // Modo cuentas (v2.0.0): cada cuenta es su propia caja, así que los saldos por caja son los de cada cuenta.
-const vistaAgregados = (crudos, perfil) => (perfil?.config?.modo === "cuentas" ? agregadosEnCuentas(crudos) : crudos);
+// Si empezaste el año de cero (v2.2.0), lo de antes no se ve ni suma.
+const vistaAgregados = (crudos, perfil) => {
+  const vigentes = agregadosDesde(crudos, inicioDe(perfil));
+  return perfil?.config?.modo === "cuentas" ? agregadosEnCuentas(vigentes) : vigentes;
+};
+
+/** Guarda la colección completa y deja a la vista solo lo de este año. */
+function ponerPlan(coleccion, items) {
+  const s = getState();
+  setState({ planCrudo: { ...s.planCrudo, [coleccion]: items }, [coleccion]: sinOcultos(items, coleccion, s.perfil) });
+}
 
 let cancelaciones = [];
 let asegurado = false;
@@ -45,17 +56,22 @@ export function iniciarSync(user, { onError } = {}) {
       setState({ agregadosCrudos: agregados, agregados: vistaAgregados(agregados, getState().perfil) });
       marcarListo("agregados"); marcarPendiente("agregados", meta);
     }, error),
-    obligacionesRepo.escuchar(uid, (obligaciones) => { setState({ obligaciones }); marcarListo("obligaciones"); }, error),
-    deudasRepo.escuchar(uid, (deudas) => { setState({ deudas }); marcarListo("deudas"); }, error),
-    recurrentesRepo.escuchar(uid, (recurrentes) => { setState({ recurrentes }); marcarListo("recurrentes"); }, error),
-    presupuestosRepo.escuchar(uid, (presupuestos) => { setState({ presupuestos }); marcarListo("presupuestos"); }, error),
+    obligacionesRepo.escuchar(uid, (obligaciones) => { ponerPlan("obligaciones", obligaciones); marcarListo("obligaciones"); }, error),
+    deudasRepo.escuchar(uid, (deudas) => { ponerPlan("deudas", deudas); marcarListo("deudas"); }, error),
+    recurrentesRepo.escuchar(uid, (recurrentes) => { ponerPlan("recurrentes", recurrentes); marcarListo("recurrentes"); }, error),
+    presupuestosRepo.escuchar(uid, (presupuestos) => { ponerPlan("presupuestos", presupuestos); marcarListo("presupuestos"); }, error),
     // Metas (Fase 3): si falla (p. ej. reglas sin publicar), la app sigue funcionando sin ellas.
-    metasRepo.escuchar(uid, (metas) => { setState({ metas, metasError: null }); marcarListo("metas"); },
+    metasRepo.escuchar(uid, (metas) => { setState({ metasError: null }); ponerPlan("metas", metas); marcarListo("metas"); },
       (err) => { setState({ metas: [], metasError: mensajeDeError(err) }); marcarListo("metas"); }),
     perfilRepo.escuchar(uid, (perfil) => {
-      // Si cambió el modo (simplificar o deshacer), los saldos por caja se ven de otra forma.
-      const cambioModo = (getState().perfil?.config?.modo || "") !== (perfil?.config?.modo || "");
-      setState({ perfil, ...(cambioModo ? { agregados: vistaAgregados(getState().agregadosCrudos, perfil) } : {}) });
+      // Si cambió el modo (simplificar o deshacer) o el año de inicio, los saldos y el plan se ven de otra forma.
+      const vista = (p) => JSON.stringify([p?.config?.modo || "", p?.config?.anio || null]);
+      const s = getState();
+      const cambio = vista(s.perfil) !== vista(perfil);
+      setState({ perfil, ...(cambio ? {
+        agregados: vistaAgregados(s.agregadosCrudos, perfil),
+        ...Object.fromEntries(COLECCIONES_PLAN.filter((c) => s.planCrudo[c]).map((c) => [c, sinOcultos(s.planCrudo[c], c, perfil)])),
+      } : {}) });
       marcarListo("perfil");
       sincronizarDesdeNube(perfil?.config?.tema);
     }, error),

@@ -8,7 +8,7 @@
 import { html, render as renderHtml, on } from "../../core/dom.js";
 import { nombreMes, mesDe, hoy } from "../../core/dates.js";
 import { mensajeDeError } from "../../core/errors.js";
-import { getState, subscribe, modoCuentas } from "../../core/state.js";
+import { getState, subscribe, modoCuentas, inicioAnio } from "../../core/state.js";
 import { tamanoValido } from "../../core/paginacion.js";
 import { TIPOS, ETIQUETA_TIPO } from "../../domain/movimientos.js";
 import { movimientosRepo } from "../../data/movimientosRepo.js";
@@ -184,8 +184,17 @@ export function render(container, ctx) {
   const firmar = (s) => JSON.stringify([s.revisionMovimientos, s.agregados]);
   let firmaAgregados = firmar(getState());
   let timer = null;
+  let inicio = inicioAnio();
   const cancelarState = subscribe((s) => {
     pintarFiltros();
+    if (inicioAnio() !== inicio) {
+      // Al abrir la app aquí, el año de inicio llega después de la primera carga: repetirla sin lo anterior.
+      inicio = inicioAnio();
+      firmaAgregados = firmar(s);
+      clearTimeout(timer);
+      reiniciar();
+      return;
+    }
     const firma = firmar(s);
     if (firma === firmaAgregados) return;
     firmaAgregados = firma;

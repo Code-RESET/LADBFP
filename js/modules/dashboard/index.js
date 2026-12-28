@@ -18,7 +18,7 @@
 import { html, render as renderHtml, on } from "../../core/dom.js";
 import { formatMonto } from "../../core/money.js";
 import { mesDe, hoy, nombreMes } from "../../core/dates.js";
-import { subscribe, getState, catalogosListos, planListo, cajaPorId, cuentaPorId, categoriaPorId, modoCuentas, cuentaParaGastar } from "../../core/state.js";
+import { subscribe, getState, catalogosListos, planListo, cajaPorId, cuentaPorId, categoriaPorId, modoCuentas, inicioAnio, cuentaParaGastar } from "../../core/state.js";
 import { sincronizarBarraEstado } from "../../core/theme.js";
 import { mensajeDeError } from "../../core/errors.js";
 import { saldosPor, patrimonio, desgloseCaja } from "../../domain/saldos.js";
@@ -206,6 +206,8 @@ export function render(container, ctx) {
   }
 
   function pintar() {
+    // Empezaste el año de cero: lo más atrás que se puede ver es su primer mes.
+    if (mes < inicioAnio()) return cambiarMes(inicioAnio());
     const s = getState();
     const nuevoModo = !catalogosListos() ? "cargando"
       : s.cajas.length === 0 ? (s.cajasDesdeCache ? "conectando" : "catalogos")
@@ -285,6 +287,8 @@ export function render(container, ctx) {
 
     return html`
       ${avisoPorPagar(pagos)}
+      ${inicioAnio() && !Object.values(s.agregados).some((a) => a?.n) ? html`<a class="card simplificar-aviso" href="#/cuadrar">
+        <strong>${inicioAnio().slice(0, 4)} empieza de cero</strong><span>Escribe cuánto tienes hoy en cada cuenta y cuánto debes en cada tarjeta.</span></a>` : ""}
       ${soloCuentas ? "" : html`<button type="button" class="card simplificar-aviso" data-accion="simplificar">
         <strong>Tu app puede ser más simple</strong><span>Solo cuentas, sin cajas: cada una dice lo mismo que tu banco. Toca para ver cómo queda.</span></button>`}
       ${heroCielo({ b, mes, clima })}
@@ -434,7 +438,7 @@ export function render(container, ctx) {
 
   // Cada registro cambia los agregados del mes: recargar la lista de lo registrado.
   // (y la revisión: renombrar un gasto no cambia ningún total).
-  const firmaMes = () => JSON.stringify([getState().revisionMovimientos, getState().agregados?.[mes] || {}]);
+  const firmaMes = () => JSON.stringify([getState().revisionMovimientos, inicioAnio(), getState().agregados?.[mes] || {}]);
   let firma = firmaMes();
   const cancelarState = subscribe(() => {
     if (mesDe(hoy()) !== mesHoy) {

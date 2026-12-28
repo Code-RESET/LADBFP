@@ -13,7 +13,7 @@
 
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
-import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, collection, writeBatch, increment } from "firebase/firestore";
+import { doc, setDoc, getDoc, getDocs, updateDoc, serverTimestamp, deleteDoc, collection, writeBatch, increment } from "firebase/firestore";
 
 const env = await initializeTestEnvironment({
   projectId: "demo-finanzas-reset",
@@ -139,6 +139,11 @@ await prueba("cuenta con tipo inválido: rechazada", () =>
   assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "cuentas/mala")), { nombre: "X", tipo: "cripto" })));
 await prueba("agregado con id de mes inválido: rechazado", () =>
   assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL, "agregados/octubre")), { mes: "octubre" })));
+await prueba("perfil: empezar el año de cero y deshacerlo (config.anio)", async () => {
+  await assertSucceeds(updateDoc(doc(db(ANGEL), ruta(ANGEL)), { "config.anio": { desde: "2027-01", ocultos: { deudas: ["x"] }, modo: "cuentas", previo: null }, updatedAt: serverTimestamp() }));
+  await assertSucceeds(updateDoc(doc(db(ANGEL), ruta(ANGEL)), { "config.anio": null, updatedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db(INTRUSO), ruta(ANGEL)), { "config.anio": { desde: "2027-01" } }));
+});
 await prueba("perfil: solo config", () =>
   assertFails(setDoc(doc(db(ANGEL), ruta(ANGEL)), { admin: true }, { merge: true })));
 

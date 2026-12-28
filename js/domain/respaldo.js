@@ -101,10 +101,12 @@ export function planImportacion(r, existentes = {}) {
  * aplica únicamente si cada cuenta activa ya tiene su propia caja (mismo id); si la cuenta tenía bancos sin
  * convertir, activarlo los dejaba a medias y «Simplificar mi app» ya no aparecía para terminar.
  */
-export function configAlRestaurar(config, actual, { cajas = [], cuentas = [] }) {
+export function configAlRestaurar(config, actual, { cajas = [], cuentas = [], teniaMovimientos = false }) {
   const out = { ...config, ...actual };
   const ids = new Set(cajas.map((c) => c.id));
   if (!actual?.modo && config?.modo === "cuentas" && cuentas.some((c) => c.activa !== false && !ids.has(c.id))) delete out.modo;
+  // «Empezar el año de cero» solo se restaura en una cuenta vacía: en una con movimientos los escondería sin avisar.
+  if (teniaMovimientos && !("anio" in (actual || {}))) delete out.anio;
   return out;
 }
 

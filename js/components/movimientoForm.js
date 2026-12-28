@@ -11,7 +11,7 @@ import { html, render } from "../core/dom.js";
 import { parseMonto, centavosATexto, formatMonto } from "../core/money.js";
 import { hoy } from "../core/dates.js";
 import { mensajeDeError } from "../core/errors.js";
-import { getState, cajaPorId, cajasActivas, cuentasActivas, categoriasActivas, modoCuentas } from "../core/state.js";
+import { getState, cajaPorId, cajasActivas, cuentasActivas, categoriasActivas, modoCuentas, inicioAnio } from "../core/state.js";
 import { validarMovimiento, buscarDuplicado, ETIQUETA_TIPO } from "../domain/movimientos.js";
 import { FORMAS_PAGO } from "../domain/mes.js";
 import { movimientosRepo } from "../data/movimientosRepo.js";
@@ -235,7 +235,7 @@ export function abrirFormularioMovimiento({ movimiento = null, ...preset } = {})
     e.preventDefault();
     if (enviando) return;
     const entrada = { ...leerEntrada(form), ...vinculo };
-    const { ok, errores } = validarMovimiento(entrada, cat);
+    const { ok, errores } = validarMovimiento(entrada, { ...cat, inicio: inicioAnio() });
     if (!ok) {
       if (modoCuentas()) {
         // Modo cuentas: la caja es la misma cuenta, así que sus errores se muestran en la cuenta.

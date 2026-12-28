@@ -21,6 +21,13 @@ export const perfilRepo = {
   },
 };
 
+/** Empezar el año de cero o deshacerlo: reemplaza config.anio completo (guardarConfig mezclaría lo viejo con lo nuevo). */
+export function guardarAnio(uid, anio, { onError } = {}) {
+  const batch = writeBatch(db);
+  batch.update(doc(db, "users", uid), { "config.anio": anio, updatedAt: serverTimestamp() });
+  confirmarSinEsperar(batch, onError);
+}
+
 export const agregadosRepo = {
   /** Escucha todos los meses (≈12 documentos por año). Entrega { 'YYYY-MM': doc }. */
   escuchar(uid, onDatos, onError) {

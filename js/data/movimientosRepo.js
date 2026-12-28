@@ -17,7 +17,7 @@ import {
 } from "../domain/movimientos.js";
 import { contarDesdeAgregados } from "../domain/saldos.js";
 import { mesSiguiente } from "../core/dates.js";
-import { modoCuentas, getState, setState } from "../core/state.js";
+import { modoCuentas, inicioAnio, getState, setState } from "../core/state.js";
 
 const MOV = "movimientos";
 const AGG = "agregados";
@@ -188,6 +188,9 @@ export const movimientosRepo = {
       r.push(where("fecha", ">=", `${filtros.mes}-01`));
       r.push(where("fecha", "<", `${mesSiguiente(filtros.mes)}-01`));
     }
+    // Si empezaste el año de cero, las listas no muestran lo anterior.
+    const inicio = inicioAnio();
+    if (inicio && !(filtros.mes >= inicio)) r.push(where("fecha", ">=", `${inicio}-01`));
     r.push(orderBy("fecha", "desc"), orderBy("ts", "desc"));
     return r;
   },
@@ -251,8 +254,9 @@ export const movimientosRepo = {
    * de cuenta de una tarjeta: lo de después del corte). Índice cuentaIds + estado + fecha + ts.
    */
   async deCuentaDespuesDe(uid, cuentaId, fecha) {
+    const inicio = inicioAnio() ? `${inicioAnio()}-00` : ""; // '2027-01-00' < '2027-01-01'
     const q = query(col(uid, MOV), where("estado", "==", "activo"), where("cuentaIds", "array-contains", cuentaId),
-      where("fecha", ">", fecha), orderBy("fecha", "desc"), orderBy("ts", "desc"), limit(500));
+      where("fecha", ">", fecha > inicio ? fecha : inicio), orderBy("fecha", "desc"), orderBy("ts", "desc"), limit(500));
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
   },
@@ -261,7 +265,7 @@ export const movimientosRepo = {
   async pagosDe(uid, campo, id) {
     const snap = await getDocs(query(col(uid, MOV), where(campo, "==", id), limit(300)));
     return snap.docs.map((d) => ({ id: d.id, ...d.data() }))
-      .filter((m) => m.estado !== "anulado")
+      .filter((m) => m.estado !== "anulado" && m.fecha >= inicioAnio())
       .sort((a, b) => b.fecha.localeCompare(a.fecha) || (b.ts || 0) - (a.ts || 0));
   },
 

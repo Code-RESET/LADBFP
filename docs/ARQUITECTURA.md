@@ -14,6 +14,17 @@ Fecha: 2026-10-01 · Repo: `Code-RESET/LADBFP` (parte del boilerplate Code-Reset
 
 ---
 
+## Empezar el año de cero (v2.2.0)
+
+`config.anio = { desde, ocultos, modo, previo }` en el perfil (lógica en `domain/anio.js`). Es un **corte de lectura**, no un borrado:
+
+- `data/sync.js` quita de la vista los agregados anteriores a `desde` y los documentos del plan cuyo id está en `ocultos`; lo completo queda en `agregadosCrudos` y `planCrudo`.
+- `data/movimientosRepo.js` filtra las listas por fecha. Respaldo y Revisar mis datos leen todo, sin corte.
+- Se guardan ids y no la fecha de creación porque al restaurar un respaldo todos los documentos tendrían la misma.
+- No cambió `firestore.rules`: los movimientos siguen sin poderse borrar y `config` ya estaba permitido.
+- La deuda inicial de la tarjeta se guarda con fecha 1 de enero si su corte fue en diciembre; `conDeudaInicialEnSuCorte` la regresa a su corte al calcular qué toca pagar.
+- `previo` guarda el corte anterior para poder deshacer también el segundo año.
+
 ## Tercera revisión (v2.1.2)
 
 Cada error se reprodujo con una prueba que falla en la v2.1.1 (`tests/regresiones2.test.js` y los pasos nuevos de `tests/e2e/revision.e2e.mjs`). Sin cambios en `firestore.rules`.

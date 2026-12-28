@@ -134,7 +134,8 @@ export const respaldoRepo = {
       const perfil = await getDocFromServer(doc(db, "users", uid));
       const actual = (perfil.exists() && perfil.data().config) || {};
       const lista = async (c) => (await getDocsFromServer(col(uid, c))).docs.map((d) => ({ id: d.id, ...d.data() }));
-      const final = configAlRestaurar(config, actual, { cajas: await lista("cajas"), cuentas: await lista("cuentas") });
+      const final = configAlRestaurar(config, actual, { cajas: await lista("cajas"), cuentas: await lista("cuentas"),
+        teniaMovimientos: (await lista("agregados")).some((a) => a.n > 0) });
       const b = writeBatch(db);
       b.set(doc(db, "users", uid), { config: final, updatedAt: serverTimestamp() }, { merge: true });
       await b.commit().catch((err) => { console.error("No se pudo restaurar la configuración:", err); configOmitida = 1; });

@@ -12,13 +12,13 @@ import { html } from "../../core/dom.js";
 import { parseMonto, centavosATexto, formatMonto } from "../../core/money.js";
 import { hoy, formatFecha, nombreMes } from "../../core/dates.js";
 import { mensajeDeError } from "../../core/errors.js";
-import { getState, cajaPorId, cuentaPorId, cajasActivas, tarjetasActivas, categoriasActivas, bancosActivos, modoCuentas } from "../../core/state.js";
+import { getState, cajaPorId, cuentaPorId, cajasActivas, tarjetasActivas, categoriasActivas, bancosActivos, modoCuentas, inicioAnio } from "../../core/state.js";
 import {
   reglaConNuevosDias, validarTarjeta, validarMsi, deudaDeMsi, planMsi, ajusteDeudaInicial, etiquetaMsi, fechaConDia, sumarMeses, MESES_MSI, cajaDeTarjeta,
 } from "../../domain/tarjetas.js";
 import { pagadoDeuda, resumenDeuda } from "../../domain/compromisos.js";
 import { categoriaSugerida } from "../../domain/mes.js";
-import { tieneMovimientos } from "../../domain/saldos.js";
+import { tieneHistorial } from "../../domain/anio.js";
 import { cuentasRepo } from "../../data/catalogosRepo.js";
 import { deudasRepo } from "../../data/planRepo.js";
 import { movimientosRepo } from "../../data/movimientosRepo.js";
@@ -110,14 +110,14 @@ export function abrirTarjeta(tarjeta = {}) {
       toast(activar ? `✓ ${tarjeta.nombre} activada` : `✓ ${tarjeta.nombre} desactivada`);
     } else if (accion === "eliminar") {
       const s = getState();
-      if (tieneMovimientos(s.agregados, "porCuenta", tarjeta.id) || s.deudas.some((d) => d.tarjetaId === tarjeta.id)) {
+      if (tieneHistorial(s, "porCuenta", tarjeta.id) || (s.planCrudo.deudas || s.deudas).some((d) => d.tarjetaId === tarjeta.id)) {
         await confirmar({ titulo: "No se puede eliminar", botonConfirmar: "Entendido",
           mensaje: "Esta tarjeta tiene compras o pagos registrados. Para que tus saldos sigan cuadrando, desactívala en lugar de eliminarla." });
         return;
       }
       if (!(await confirmar({ titulo: `¿Eliminar ${tarjeta.nombre}?`, mensaje: "No tiene movimientos.", botonConfirmar: "Eliminar", peligro: true }))) return;
       cuentasRepo.eliminar(uid(), tarjeta.id, { onError });
-      if (soloCuentas && cajaPorId(tarjeta.id) && !tieneMovimientos(s.agregados, "porCaja", tarjeta.id)) cajasRepo.eliminar(uid(), tarjeta.id, { onError });
+      if (soloCuentas && cajaPorId(tarjeta.id) && !tieneHistorial(s, "porCaja", tarjeta.id)) cajasRepo.eliminar(uid(), tarjeta.id, { onError });
       capa.cerrar();
       toast("✓ Tarjeta eliminada");
     }
@@ -160,7 +160,7 @@ export function abrirTarjeta(tarjeta = {}) {
     }
     if (datos.deudaCentavos > 0) {
       movimientosRepo.crear(uid(), ajusteDeudaInicial({ tarjeta: { id, nombre: datos.nombre, credito }, cajaId: soloCuentas ? id : datos.cajaId,
-        montoCentavos: datos.deudaCentavos, hoy: hoy() }), { onError, origen: "inicial" });
+        montoCentavos: datos.deudaCentavos, hoy: hoy(), inicio: inicioAnio() }), { onError, origen: "inicial" });
     }
     // Si parte de la tarjeta quedó en otras cajas (compras de antes), ofrece pasarla a la que la paga.
     // Se pregunta encima de esta hoja (abrir otra justo al cerrar esta descuadra el botón «atrás»).
